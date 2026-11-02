@@ -30,13 +30,13 @@ def _():
 
 @app.cell
 def _(image_size, torch):
-    number_of_splats_on_side = 5
+    number_of_splats_on_side = 10
     total_splats = number_of_splats_on_side**2
     coords = torch.linspace(0, 1, number_of_splats_on_side)
     ys, xs = torch.meshgrid(coords, coords, indexing="ij")
     means = torch.stack([xs, ys], dim=-1)*image_size
     means = means.reshape(-1, 2)
-    means
+    means.shape
     return means, number_of_splats_on_side, total_splats
 
 
@@ -124,14 +124,20 @@ def _(mo):
 def _(device, torch):
     from image_fitter import Model
     model = Model().to(device)
-    model.load_state_dict(torch.load("../model.pth", weights_only=True))
+    model.load_state_dict(torch.load("../notebooks/model.pth", weights_only=True))
     return (model,)
 
 
 @app.cell
 def _(mo, model):
     img_splatted = model()
-    mo.image(img_splatted)
+    mo.image(img_splatted.detach().numpy())
+    # img_splatted
+    return
+
+
+@app.cell
+def _():
     return
 
 

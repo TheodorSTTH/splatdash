@@ -28,10 +28,10 @@ def render_2d(xy, log_scale, theta, color, opacity, H, W, background):
     )
 
 def get_image(path):
-    pool = nn.MaxPool2d(4)
-    image = torchvision.io.read_image(path)
+    pool = nn.AvgPool2d(4)
+    image = torchvision.io.read_image(path)[:3].float() / 255
     image = pool(image)
-    return image
+    return image.permute(1, 2, 0)
 
 class Model(nn.Module):
     def __init__(self):
@@ -49,28 +49,36 @@ class Model(nn.Module):
         pred = render_2d(self.means, self.log_scales, self.theta, self.colors, self.opacities, image_size, image_size, torch.zeros(3))
         return pred
 
+def train(model, y, loss_fn, optimizer):
+    model.train()
+    gs_image = model()
+    loss = loss_fn(y, gs_image)
+    loss.backward()
+    optimizer.step()
+    optimizer.zero_grad()
+    print(f"loss: {loss:>7f}")
 
 def main():
     print("Hello from splatdash!")
     torch.set_default_device(device)
-    image = get_image(Path(__file__).parent.parent / "notebooks" / "image.png")[:3].permute(1, 2, 0).float() / 255 # Magic
+    image = get_image(Path(__file__).parent / "image.png")
     model = Model()
-    loss_fn = nn.MSELoss()
-    optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+    loss_fn = nn.L1Loss()
+    optimizer = torch.optim.Adam([
+        {
+            "params": [model.means], # Means is expressed as pixels in our implementation so we need a higher lr
+            "lr": 2
+        },
+        {
+            "params": [model.theta, model.colors, model.opacities, model.log_scales],
+            "lr": 0.01
+        },
+    ])
 
-    def train(y, loss_fn, optimizer):
-        model.train()
-        gs_image = model()
-        loss = loss_fn(y, gs_image)
-        loss.backward()
-        optimizer.step()
-        optimizer.zero_grad()
-        print(f"loss: {loss:>7f}")
-
-    epochs = 500
+    epochs = 200
     for i in range(epochs):
         print(f"Epoch {i+1}\n-------------------------------")
-        train(image, loss_fn, optimizer)
+        train(model, image, loss_fn, optimizer)
     print("Done!")
 
     torch.save(model.state_dict(), "model.pth")
