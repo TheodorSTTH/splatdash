@@ -1,3 +1,5 @@
 __marimo__
 __pycache__
 model.pth
+.venv
+notebooks/data/
