@@ -1,21 +1,35 @@
 [project]
 name = "splatdash"
 version = "0.1.0"
-description = "Add your description here"
+description = "3D Gaussian splatting from posed photos (CUDA via gsplat, CPU via pure PyTorch)"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "gsplat>=1.5.3",
     "gsplat-pytorch",
+    "huggingface-hub>=2.4.0",
     "imageio>=2.38.1",
     "marimo>=0.25.2",
     "numpy>=2.5.4",
+    "pandas>=3.1.0",
     "plotly>=7.1.0",
     "pycolmap>=4.2.1",
     "torch>=2.15.0",
     "torchvision>=0.29.2",
+    "tqdm>=4.70.1",
     "websockets>=17.4",
 ]
+
+[project.scripts]
+splatdash = "splatdash.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.10.0,<0.11"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: end-to-end training tests (deselect with -m 'not slow')"]
 
 [tool.uv.workspace]
 members = [
@@ -24,3 +38,8 @@ members = [
 
 [tool.uv.sources]
 gsplat-pytorch = { workspace = true, editable = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

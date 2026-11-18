@@ -1,3 +1,10 @@
 __marimo__
 __pycache__
 model.pth
+.venv
+notebooks/data/
+gs_model.ply
+gs_model.pth
+# splatdash: downloaded scenes and training outputs
+/data/
+/runs/
