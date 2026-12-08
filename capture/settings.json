@@ -1,0 +1,42 @@
+{
+  "features": {
+    "PixelFormat": "BayerRG8",
+    "AcquisitionFrameRateEnable": true,
+    "AcquisitionFrameRate": 30.0,
+    "ExposureAuto": "Off",
+    "ExposureTime": 5121.0,
+    "GainAuto": "Off",
+    "Gain": 0.0,
+    "GammaEnable": true,
+    "Gamma": 0.8,
+    "BalanceWhiteAuto": "Off"
+  },
+  "white_balance": {
+    "default": {
+      "Red": 1.5,
+      "Blue": 2.0
+    },
+    "17513899": {
+      "Red": 0.99,
+      "Blue": 1.885
+    },
+    "17514063": {
+      "Red": 0.999,
+      "Blue": 1.85
+    },
+    "17514072": {
+      "Red": 1.018,
+      "Blue": 1.804
+    },
+    "17514136": {
+      "Red": 0.99,
+      "Blue": 1.83
+    }
+  },
+  "cameras": {
+    "17513899": 0,
+    "17514063": 1,
+    "17514072": 2,
+    "17514136": 3
+  }
+}
