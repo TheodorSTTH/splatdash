@@ -1,0 +1,3 @@
+# PySpin is not on PyPI: install the spinnaker_python wheel from Teledyne first (see README.md).
+numpy
+opencv-python
