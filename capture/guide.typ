@@ -31,16 +31,19 @@ Teledyne's Spinnaker SDK. They replace SpinView for everything that has to be th
   [`match.py`], [Live 2×2 view for matching brightness and colour between the cameras.],
 )
 
+The scripts run on *macOS and Windows* (Linux should work too, but is untested). They have been
+tested on an M1 MacBook Air. Where the steps differ between systems, it is marked *macOS* or *Windows*.
+
 `capture/` has its own Python environment, separate from the main `uv` project: PySpin only exists
 for Python 3.8–3.12, and the main project needs 3.13.
 
 = Hardware
 
 Plug each camera into a *powered* USB 3 hub (4 cameras draw about 12 W, more than a laptop port
-gives), and the hub into the computer. Every link must be USB 3:
-
-- *macOS:* System Information → USB. Each "Blackfly S" should show *Up to 5 Gb/s*.
-- If a camera shows 480 Mb/s, a cable, the hub or the dock is USB 2.
+gives), and the hub into the computer. On a desktop PC, spreading the cameras over several USB 3
+ports also works. Every link must be USB 3; the camera check in @setup prints the speed of each
+camera, which should be `SuperSpeed`. If a camera shows `HighSpeed` (USB 2), a cable, the hub or
+the dock is the problem.
 
 Camera indices (fixed in `settings.json`; label the cameras):
 
@@ -52,33 +55,39 @@ Camera indices (fixed in `settings.json`; label the cameras):
   [SN 17513899], [SN 17514063], [SN 17514072], [SN 17514136],
 )
 
-= Setup (once per computer)
+= Setup (once per computer) <setup>
 
-== macOS (Apple Silicon, macOS 14 or newer)
+Use Spinnaker *4.4.0.246* (any version from 3.0 works) and *Python 3.12*.
 
-+ Install the dependencies. Spinnaker needs ffmpeg version *6*; newer versions fail.
-  ```sh
-  brew install pkg-config libomp libusb ffmpeg@6
-  ```
-+ Download *Spinnaker for macOS* from Teledyne, open the `.dmg` and run the `.pkg` installer. It
-  installs to `/Applications/Spinnaker`.
-+ In `capture/`, create the environment and install PySpin from the archive the installer left behind:
++ *Install the Spinnaker SDK* from Teledyne's website.
+  - *macOS* (Apple Silicon, macOS 14 or newer): first install the dependencies with Homebrew.
+    Spinnaker needs ffmpeg version *6*; newer versions fail. Then open the `.dmg` and run the `.pkg`.
+    ```sh
+    brew install pkg-config libomp libusb ffmpeg@6
+    ```
+  - *Windows:* run the installer and choose the USB3 driver when asked. It also installs SpinView.
++ *Get the PySpin wheel* (`spinnaker_python-…-cp312-….whl`) for the same Spinnaker version.
+  - *macOS:* the installer leaves it in a `.tar.gz` in `/Applications/Spinnaker/PySpin/`; unpack it:
+    ```sh
+    mkdir -p /tmp/pyspin
+    tar xzf /Applications/Spinnaker/PySpin/spinnaker_python-*-cp312-*.tar.gz -C /tmp/pyspin
+    ```
+  - *Windows:* download "Spinnaker Python" (`…cp312…win_amd64.zip`) from the same page and unzip it.
++ *Create the environment* in `capture/` with #link("https://docs.astral.sh/uv/")[uv] and install the
+  wheel plus `requirements.txt`. Replace `<wheel>` with the path to the `.whl` file.
   ```sh
   uv venv --python 3.12 .venv
-  source .venv/bin/activate
-  mkdir -p /tmp/pyspin
-  tar xzf /Applications/Spinnaker/PySpin/spinnaker_python-*-cp312-*.tar.gz -C /tmp/pyspin
-  uv pip install /tmp/pyspin/spinnaker_python-*.whl -r requirements.txt
+  uv pip install --python .venv <wheel> -r requirements.txt
   ```
-+ Check that all cameras are found. This should print `4 cameras`:
++ *Activate the environment.* Do this in every new terminal before running a script.
   ```sh
-  python -c "import PySpin; s = PySpin.System.GetInstance(); l = s.GetCameras(); print(l.GetSize(), 'cameras'); l.Clear(); s.ReleaseInstance()"
+  source .venv/bin/activate      # macOS
+  .venv\Scripts\activate         # Windows
   ```
-
-== Windows
-
-Install the Spinnaker SDK and the matching *Spinnaker Python* wheel for your Python version, then
-create a venv in `capture/` and install the wheel and `requirements.txt`. See `capture/README.md`.
++ *Check that all cameras are found.* It should list 4 cameras, each at `SuperSpeed`:
+  ```sh
+  python -c "import PySpin; s = PySpin.System.GetInstance(); l = s.GetCameras(); [print(c.TLDevice.DeviceSerialNumber.GetValue(), c.TLDevice.DeviceCurrentSpeed.ToString()) for c in l]; l.Clear(); s.ReleaseInstance()"
+  ```
 
 = Matching the cameras
 
@@ -89,9 +98,9 @@ is that a white surface looks the same in every camera, which makes the Gaussian
   *Close SpinView first.* Only one program can use a camera at a time.
 ]
 
+With the environment activated (see @setup), in `capture/`:
+
 ```sh
-cd capture
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
 python match.py
 ```
 
@@ -133,9 +142,11 @@ The recording script is not written yet. It will record all 4 cameras in sync to
   stroke: 0.5pt + luma(180),
   inset: 6pt,
   table.header([*Problem*], [*Fix*]),
-  [`0 cameras` / "no cameras found"], [SpinView or another script still has the cameras open, or the hub is unplugged. Check System Information → USB.],
-  [A tile says "no frame"], [Frames are being dropped. Check the USB 3 speed, or lower `AcquisitionFrameRate` in `settings.json`.],
-  [macOS: library "cannot be verified"], [`sudo xattr -r -d com.apple.quarantine /usr/local/lib/`],
+  [`0 cameras` / "no cameras found"], [SpinView or another script still has the cameras open, or the hub is unplugged. Check that the OS sees the cameras: *macOS:* System Information → USB; *Windows:* Device Manager → "Imaging devices" / "USB3 Vision".],
+  [A tile says "no frame"], [Frames are being dropped. Check that every camera is at `SuperSpeed`, or lower `AcquisitionFrameRate` in `settings.json`.],
+  [Cameras drop out after a while], [*Windows:* turn off USB selective suspend (Power Options → Advanced settings → USB settings).],
+  [*macOS:* library "cannot be verified"], [`sudo xattr -r -d com.apple.quarantine /usr/local/lib/`],
+  [`import PySpin` fails], [The wheel doesn't match the Python version (`cp312` = 3.12) or the Spinnaker version installed. Reinstall the matching wheel.],
   [Setting `X` failed on startup], [The camera doesn't have that setting. Check the name in SpinView's Features panel and fix or remove it in `settings.json`.],
   [Everything looks pink or green], [White balance isn't set for this camera. Run `match.py` and press `w`.],
 )
