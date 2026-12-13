@@ -1,19 +1,23 @@
+import { decodeUpdate } from "./protocol.js";
+
+/** WebSocket client that receives binary Gaussian updates (see protocol.js). */
 export class SplatStream {
-  constructor(url, onFrame, onStatus) {
+  constructor(url, onUpdate, onStatus) {
     this.url = url;
-    this.onFrame = onFrame;
+    this.onUpdate = onUpdate;
     this.onStatus = onStatus;
     this.socket = null;
-    this.frameCount = 0;
-    this.lastFrameTime = 0;
+    this.messages = 0;
+    this.bytes = 0;
   }
 
   connect() {
     this.disconnect();
 
-    this.onStatus?.("Connecting to Python backend...");
+    this.onStatus?.(`Connecting to ${this.url}...`);
 
     const socket = new WebSocket(this.url);
+    socket.binaryType = "arraybuffer";
     this.socket = socket;
 
     socket.onopen = () => {
@@ -21,22 +25,22 @@ export class SplatStream {
     };
 
     socket.onmessage = (event) => {
+      if (!(event.data instanceof ArrayBuffer)) {
+        console.warn("Ignoring non-binary message", event.data);
+        return;
+      }
       try {
-        const message = JSON.parse(event.data);
-
-        if (message.type === "splats") {
-          this.frameCount++;
-          this.lastFrameTime = performance.now();
-
-          this.onFrame?.(message.splats, message);
-        }
+        const update = decodeUpdate(event.data);
+        this.messages++;
+        this.bytes += event.data.byteLength;
+        this.onUpdate?.(update);
       } catch (error) {
-        console.error("Invalid splat frame:", error);
+        console.error("Invalid update message:", error);
       }
     };
 
     socket.onerror = () => {
-      this.onStatus?.("WebSocket error");
+      this.onStatus?.(`WebSocket error (is the server running on ${this.url}?)`);
     };
 
     socket.onclose = () => {
@@ -44,6 +48,14 @@ export class SplatStream {
         this.onStatus?.("Live stream disconnected");
       }
     };
+  }
+
+  /** Returns and resets the counters, for a per-second readout. */
+  takeStats() {
+    const stats = { messages: this.messages, bytes: this.bytes };
+    this.messages = 0;
+    this.bytes = 0;
+    return stats;
   }
 
   disconnect() {

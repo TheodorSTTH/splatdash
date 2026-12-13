@@ -1,58 +1,67 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
-  NewSparkRenderer,
+  SparkRenderer,
   SplatMesh,
   PackedSplats,
+  setPackedSplat,
 } from "@sparkjsdev/spark";
 
+import { GaussianState } from "./GaussianState.js";
+
 export class Splat3DRenderer {
-  constructor(container) {
+  /**
+   * @param {HTMLElement} container
+   * @param {{ up?: "y" | "z" }} options  world up axis; our captured scenes are z-up
+   */
+  constructor(container, { up = "z" } = {}) {
     this.container = container;
+    this.up = up === "y" ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#111318");
 
-    this.camera = new THREE.PerspectiveCamera(
-      60, 1, 0.01, 1000
-    );
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.01, 1000);
+    this.camera.up.copy(this.up); // before OrbitControls, which reads it once
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: false,
-    });
-
-    this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, 2)
-    );
-
+    this.renderer = new THREE.WebGLRenderer({ antialias: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(this.renderer.domElement);
 
-    this.spark = new NewSparkRenderer({
-      renderer: this.renderer,
-    });
+    this.spark = new SparkRenderer({ renderer: this.renderer });
     this.scene.add(this.spark);
 
-    this.controls = new OrbitControls(
-      this.camera,
-      this.renderer.domElement
-    );
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
 
     this.mesh = null;
     this.packed = null;
-    this.dynamicCount = 0;
-
-    this.center = new THREE.Vector3();
-    this.scales = new THREE.Vector3();
-    this.rotation = new THREE.Quaternion();
-    this.color = new THREE.Color();
+    this.state = null;
+    this.bounds = null;
 
     this.resetCamera();
     this.resize();
   }
 
+  get splatCount() {
+    return this.state?.count ?? this.mesh?.numSplats ?? 0;
+  }
+
+  /** Frame the scene: look at its centre from the front, slightly above. */
   resetCamera() {
-    this.camera.position.set(0, 1, 5);
-    this.controls.target.set(0, 1, 0);
+    const { center, radius } = this.bounds ?? {
+      center: new THREE.Vector3(0, 0, 0),
+      radius: 1,
+    };
+    // "Front" is -y for z-up scenes and +z for y-up scenes.
+    const front = this.up.z ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(0, 0, 1);
+    const offset = front.multiplyScalar(2.2 * radius).addScaledVector(this.up, 0.8 * radius);
+
+    this.camera.near = radius / 100;
+    this.camera.far = radius * 100;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.copy(center).add(offset);
+    this.controls.target.copy(center);
     this.controls.update();
   }
 
@@ -71,9 +80,8 @@ export class Splat3DRenderer {
       this.mesh.dispose();
       this.mesh = null;
     }
-
     this.packed = null;
-    this.dynamicCount = 0;
+    this.state = null;
   }
 
   async loadScene(url) {
@@ -96,66 +104,66 @@ export class Splat3DRenderer {
       throw error;
     }
 
+    const box = mesh.getBoundingBox(true);
+    if (!box.isEmpty()) {
+      const sphere = box.getBoundingSphere(new THREE.Sphere());
+      this.bounds = { center: sphere.center, radius: Math.max(sphere.radius, 1e-3) };
+      this.resetCamera();
+    }
     return mesh;
   }
 
-  createDynamic(count) {
-    this.clear();
+  /**
+   * Apply one decoded update message (see networking/protocol.js): changes fields of
+   * existing Gaussians in place and appends new ones, without rebuilding the mesh.
+   */
+  applyUpdate(update) {
+    if (!this.state) {
+      this.clear();
+      this.state = new GaussianState(Math.max(update.count, 1024));
+      this.packed = new PackedSplats({ maxSplats: Math.max(update.count, 1024) });
+      this.mesh = new SplatMesh({ packedSplats: this.packed });
+      this.scene.add(this.mesh);
+    }
 
-    this.packed = new PackedSplats({
-      maxSplats: count,
-    });
+    const firstFill = update.reset || this.state.count === 0;
+    const changed = this.state.apply(update);
 
-    this.mesh = new SplatMesh({
-      packedSplats: this.packed,
-    });
+    this.packed.ensureSplats(this.state.count); // grows the texture when Gaussians are added
+    this.packed.numSplats = this.state.count; // also shrinks it after a reset
 
-    this.scene.add(this.mesh);
-    this.dynamicCount = count;
-
-    // Allocate placeholder Gaussians.
-    for (let i = 0; i < count; i++) {
-      this.packed.pushSplat(
-        new THREE.Vector3(0, -100, 0),
-        new THREE.Vector3(0.01, 0.01, 0.01),
-        new THREE.Quaternion(),
-        0,
-        new THREE.Color(1, 1, 1)
-      );
+    const write = (i) => this.writeSplat(i);
+    for (let i = changed.added.from; i < changed.added.to; i++) write(i);
+    if (changed.range) {
+      for (let i = changed.range.from; i < changed.range.to; i++) write(i);
+    } else if (changed.indices) {
+      changed.indices.forEach(write);
     }
 
     this.packed.needsUpdate = true;
+    this.mesh.updateVersion();
+
+    if (firstFill && update.fields.position) {
+      const b = this.state.bounds();
+      if (b) {
+        this.bounds = { center: new THREE.Vector3(...b.center), radius: b.radius };
+        this.resetCamera();
+      }
+    }
   }
 
-  updateDynamic(splats) {
-    if (!Array.isArray(splats)) return;
-
-    // For this prototype, splat count stays fixed.
-    if (!this.packed || splats.length !== this.dynamicCount) {
-      this.createDynamic(splats.length);
-    }
-
-    for (let i = 0; i < splats.length; i++) {
-      const s = splats[i];
-
-      this.center.fromArray(s.position);
-      this.scales.fromArray(s.scale);
-
-      // Quaternion order: [x, y, z, w]
-      this.rotation.fromArray(s.rotation || [0, 0, 0, 1]);
-      this.color.fromArray(s.color);
-
-      this.packed.setSplat(
-        i,
-        this.center,
-        this.scales,
-        this.rotation,
-        s.opacity ?? 1,
-        this.color
-      );
-    }
-
-    this.packed.needsUpdate = true;
+  writeSplat(i) {
+    const { position: p, scale: s, rotation: q, opacity: o, color: c } = this.state.arrays;
+    setPackedSplat(
+      this.packed.packedArray,
+      i,
+      p[3 * i], p[3 * i + 1], p[3 * i + 2],
+      s[3 * i], s[3 * i + 1], s[3 * i + 2],
+      q[4 * i], q[4 * i + 1], q[4 * i + 2], q[4 * i + 3],
+      o[i],
+      c[3 * i], c[3 * i + 1], c[3 * i + 2],
+      this.packed.splatEncoding,
+    );
   }
 
   render() {

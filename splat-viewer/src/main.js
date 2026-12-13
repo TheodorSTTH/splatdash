@@ -12,6 +12,11 @@ const resetButton = document.getElementById("reset-camera");
 const statusElement = document.getElementById("status");
 const statsElement = document.getElementById("stats");
 
+// URL options: ?ws=ws://host:port  &up=y (default z, like our captured scenes)
+const params = new URLSearchParams(location.search);
+const wsUrl = params.get("ws") ?? `ws://${location.hostname || "localhost"}:8765`;
+const upAxis = params.get("up") === "y" ? "y" : "z";
+
 let activeRenderer = null;
 let stream = null;
 let currentMode = null;
@@ -21,6 +26,7 @@ let frames = 0;
 let lastStatsTime = performance.now();
 let renderFPS = 0;
 let lastLiveFrame = null;
+let liveStats = "";
 
 function setStatus(message) {
   statusElement.textContent = message;
@@ -58,7 +64,7 @@ async function switchMode(mode) {
   loadButton.disabled = mode !== "3d";
   resetButton.disabled = false;
 
-  activeRenderer = new Splat3DRenderer(viewport);
+  activeRenderer = new Splat3DRenderer(viewport, { up: upAxis });
 
   if (mode === "3d") {
     setStatus("Loading 3D Gaussian scene...");
@@ -80,11 +86,12 @@ async function switchMode(mode) {
   if (mode === "live") {
     setStatus("Connecting to live reconstruction...");
 
+    lastLiveFrame = null;
     stream = new SplatStream(
-      "ws://localhost:8765",
-      (splats, message) => {
-        activeRenderer?.updateDynamic(splats);
-        lastLiveFrame = message.frame;
+      wsUrl,
+      (update) => {
+        activeRenderer?.applyUpdate(update);
+        lastLiveFrame = update.frame;
       },
       setStatus
     );
@@ -125,12 +132,19 @@ function animate(now) {
     frames = 0;
     lastStatsTime = now;
 
+    if (stream) {
+      const { messages, bytes } = stream.takeStats();
+      liveStats = ` | ${messages} msg/s, ${(bytes / 1e6).toFixed(2)} MB/s`;
+    }
+
     const liveInfo = currentMode === "live"
-      ? ` | Live frame: ${lastLiveFrame ?? "--"}`
+      ? ` | Frame: ${lastLiveFrame ?? "--"}${liveStats}`
       : "";
+    const count = activeRenderer?.splatCount;
+    const countInfo = count ? ` | Gaussians: ${count.toLocaleString()}` : "";
 
     statsElement.textContent =
-      `FPS: ${renderFPS}${liveInfo}`;
+      `FPS: ${renderFPS}${countInfo}${liveInfo}`;
   }
 }
 
