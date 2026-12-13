@@ -13,6 +13,8 @@ from the `uv` project because PySpin only supports certain Python versions.
 | `preview.py` | live 2×2 window for `record.py --preview`: ChArUco detection + per-camera board coverage |
 | `calibrate_charuco.py` | intrinsics + camera poses (table-board frame, metres) from `charuco` + `calib_start` → `calibration.json` |
 | `charuco.json` | the VisLab A4 ChArUco board, in OpenCV terms |
+| `colmap_session.py` | final calibration: COLMAP on phone photos + frame 0 of every take, Blackfly intrinsics fixed, aligned to the table board (metres, z up) |
+| `make_scene.py` | undistorted nerfstudio scenes for training: `static` (background) or one take (+ motion masks) |
 
 ## Setup on macOS (Apple Silicon, macOS 14+)
 
@@ -127,3 +129,27 @@ Needs `<session>/charuco` (handheld board, ideally recorded with `--preview` unt
 reprojection error, camera positions, and how well the table-board poses agree with the handheld views, then
 writes `<session>/calibration.json`. Adding handheld takes from an earlier session (lenses untouched)
 steadies the intrinsics; on 2026-12-13 it cut the disagreement from up to 1.9° to about 1°.
+
+## Final calibration and training scenes
+
+```sh
+python colmap_session.py ../data/20261213 --static calib_check   # ~10 min; --reuse redoes only the alignment
+python make_scene.py ../data/20261213 static                     # background scene
+python make_scene.py ../data/20261213 take_02 --ticks 50:200     # one take (all ticks if --ticks is left out)
+```
+
+`colmap_session.py` runs COLMAP on the phone photos plus frame 0 of every take, with the Blackfly intrinsics
+held at the ChArUco values (`calibration.json`). Each take gets its own Blackfly poses. The model is scaled and
+oriented with the ChArUco board on the table in the `--static` take: **world = metres, origin at the board's
+first inner corner, z up**. Pick a `--static` take recorded with the board where it lay for the phone photos and
+takes. It prints how far each camera moved between takes and compares baselines with the ChArUco calibration,
+then writes `colmap/sparse/metric/` and `colmap/poses.json`.
+
+`make_scene.py` writes `<session>/scenes/<name>/` in the nerfstudio format `load_nerfstudio` reads: undistorted
+1280×1024 images (PINHOLE, JPEG q95, plus `images_2/4/8`), `transforms.json` and `sparse_pc.ply`.
+- `static`: the phone photos (undistorted, cropped 4:3 → 5:4, resized) + the empty-table Blackfly frames. Every
+  image shows the same empty table, so this trains the background.
+- a take: every complete tick from all 4 cameras, named `frame_<tick>_cam<i>`, with `"time"` (tick) and
+  `"camera"` per frame, and `masks/` marking what differs from the empty table (the moving object, its shadow,
+  the stick). `load_nerfstudio` loads every frame of the file, so 4D code should read `transforms.json` itself
+  and pick one tick at a time.
