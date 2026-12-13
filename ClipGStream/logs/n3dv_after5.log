@@ -1,0 +1,16 @@
+[10:25:22] step6
+total 12
+lrwxrwxrwx 1 relu relu 13 Dec 13 10:25 0.ply -> ../plys/0.ply
+lrwxrwxrwx 1 relu relu 13 Dec 13 10:25 10.ply -> ../plys/4.ply
+lrwxrwxrwx 1 relu relu 13 Dec 13 10:25 12.ply -> ../plys/5.ply
+lrwxrwxrwx 1 relu relu 13 Dec 13 10:25 15.ply -> ../plys/6.ply
+lrwxrwxrwx 1 relu relu 13 Dec 13 10:25 17.ply -> ../plys/7.ply
+lrwxrwxrwx 1 relu relu 13 Dec 13 10:25 2.ply -> ../plys/1.ply
+lrwxrwxrwx 1 relu relu 13 Dec 13 10:25 20.ply -> ../plys/8.ply
+lrwxrwxrwx 1 relu relu 13 Dec 13 10:25 22.ply -> ../plys/9.ply
+lrwxrwxrwx 1 relu relu 14 Dec 13 10:25 25.ply -> ../plys/10.ply
+lrwxrwxrwx 1 relu relu 14 Dec 13 10:25 27.ply -> ../plys/11.ply
+lrwxrwxrwx 1 relu relu 13 Dec 13 10:25 5.ply -> ../plys/2.ply
+lrwxrwxrwx 1 relu relu 13 Dec 13 10:25 7.ply -> ../plys/3.ply
+[10:25:58] clip0 points 481363 -> RATIO 5
+[11:04:11] ALL DONE
