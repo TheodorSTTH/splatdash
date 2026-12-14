@@ -13,7 +13,13 @@ import torch
 from einops import repeat
 import sys
 import math
-from diff_gaussian_rasterization import GaussianRasterizationSettings, GaussianRasterizer
+# Rasterizer: 'snug' (default) = SnugBox + AccuTile tile binning (submodules/diff-gaussian-rasterization-snug):
+# identical images and gradients, fewer Gaussian-tile pairs. CLIPGS_RASTERIZER=orig selects the original.
+import os as _os
+if _os.environ.get('CLIPGS_RASTERIZER', 'snug') == 'orig':
+    from diff_gaussian_rasterization import GaussianRasterizationSettings, GaussianRasterizer
+else:
+    from diff_gaussian_rasterization_snug import GaussianRasterizationSettings, GaussianRasterizer
 from scene.gaussian_model_of_reference import ReferenceClipGaussianModel
 from scene.gaussian_model_of_source import SourceClipGaussianModel
 

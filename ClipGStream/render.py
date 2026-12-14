@@ -28,6 +28,12 @@ from time import time
 # import torch.multiprocessing as mp
 import threading
 import concurrent.futures
+import csv
+import queue
+from torch.utils.data import DataLoader
+from utils.image_utils import psnr
+from utils.loss_utils import ssim, msssim
+import lpipsPyTorch as lp
 from PIL import Image
 
 import sys
@@ -178,69 +184,144 @@ def render_set_virtual(opt,model_path, name, iteration, views, gaussians, pipeli
         imageio.mimwrite(os.path.join(model_path, name, "ours_{}".format(iteration), 'videos', os.environ.get('virtual_frame_interval', '10'), os.environ.get('render_kind', '3d'), str(render_view_id), f'{global_start_frames}_{global_end_frames}.mp4'), render_images,fps=25)
 
 
+class AsyncVideoWriter:
+    """Feeds uint8 HxWx3 frames to an imageio/ffmpeg writer from a background thread, so x264 encoding
+    overlaps with rendering. Same writer settings as images2video.py (imageio.mimwrite(path, frames, fps=25):
+    libx264, quality 5, frames scaled up to a multiple of 16), so the MP4 matches the old PNG -> video path."""
+    def __init__(self, path, fps=25):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        self.path, self.error = path, None
+        self.writer = imageio.get_writer(path, fps=fps)
+        self.q = queue.Queue(maxsize=16)
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self):
+        while True:
+            frame = self.q.get()
+            if frame is None:
+                break
+            if self.error is None:
+                try:
+                    self.writer.append_data(frame)
+                except Exception as e:  # keep draining the queue; re-raised in close()
+                    self.error = e
+        self.writer.close()
+
+    def append(self, frame):
+        if self.error is not None:
+            raise self.error
+        self.q.put(frame)
+
+    def close(self):
+        self.q.put(None)
+        self.thread.join()
+        if self.error is not None:
+            raise self.error
+
+
+# State shared by all clips of one render.py run (render_sets is called once per clip):
+#   VIDEO_RANGE   (start, end) frame range of the whole run; names the MP4s {start}_{end}.mp4
+#   VIDEO_WRITERS {(name, iteration, view): AsyncVideoWriter}, one MP4 per view spanning all clips
+#   METRIC_ROWS   {(name, iteration, view): [[psnr, dssim1, dssim2, lpips], ...]} when --metrics
+RUN = dict(save_png=False, metrics=False, lpips=None)
+RENDER_WORKERS = int(os.environ.get('RENDER_WORKERS', 8))
+
+
+def _first(batch):
+    return batch[0]
+
+VIDEO_RANGE = None
+VIDEO_WRITERS = {}
+METRIC_ROWS = {}
+
+
+def quantize8(img):
+    """[3,H,W] float image -> uint8 exactly as torchvision.utils.save_image does (x*255 + 0.5, clamp, floor),
+    i.e. the values the old PNGs held."""
+    return img[0:3].mul(255).add_(0.5).clamp_(0, 255).to(torch.uint8)
+
+
+def frame_metrics(render_u8, gt_u8):
+    """metrics.py on GPU: render and GT as the 8-bit images it read back from PNG."""
+    r = render_u8.float().div_(255).unsqueeze(0)
+    g = gt_u8.float().div_(255).unsqueeze(0)
+    if RUN['lpips'] is None:
+        RUN['lpips'] = lp.LPIPS('vgg', '0.1').cuda()
+    return [psnr(r, g).item(), ((1 - ssim(r, g)[0]) / 2).item(), ((1 - msssim(r, g)) / 2).item(), RUN['lpips'](r, g).item()]
+
+
+def write_metric_csvs():
+    """Writes {view}.csv in the format of metrics.py (evaluate_memory_efficient_static): one row per frame
+    [index, PSNR, D-SSIM, MS-DSSIM, LPIPS] and a final 'avg' row."""
+    for (name, iteration, view), rows in sorted(METRIC_ROWS.items()):
+        rows = rows[:330] + rows[360:]   # metrics.py skips files 330-359 of each view; kept for identical numbers
+        out = os.path.join(args_model_path, name, f"ours_{iteration}", f"{view}.csv")
+        with open(out, "w", newline='') as f:
+            w = csv.writer(f)
+            for i, r in enumerate(rows):
+                w.writerow([i] + r)
+            avg = np.mean(np.array(rows), axis=0).tolist() if rows else [0, 0, 0, 0]
+            w.writerow(["avg"] + avg)
+        print(f"[metrics] {name} view {view}: {len(rows)} frames  PSNR {avg[0]:.4f}  D-SSIM {avg[1]:.5f}  "
+              f"MS-DSSIM {avg[2]:.5f}  LPIPS {avg[3]:.5f}  -> {out}")
+
+
 def render_set(opt,model_path, name, iteration, views, gaussians, pipeline, background, cam_type, frames_start_end):
-    render_path = os.path.join(model_path, name, "ours_{}".format(iteration), "renders")
-    gts_path = os.path.join(model_path, name, "ours_{}".format(iteration), "gt")
+    """Renders the 4 test views of one clip and streams them straight into one MP4 per view (no PNGs unless
+    --save_png). With --metrics, PSNR / D-SSIM / MS-DSSIM / LPIPS are computed on the GPU per frame against
+    the 8-bit GT, matching metrics.py."""
+    base = os.path.join(model_path, name, "ours_{}".format(iteration))
+    render_path = os.path.join(base, "renders")
+    gts_path = os.path.join(base, "gt")
+    if RUN['save_png']:
+        makedirs(render_path, exist_ok=True)
+        makedirs(gts_path, exist_ok=True)
 
-    makedirs(render_path, exist_ok=True)
-    makedirs(gts_path, exist_ok=True)
-    
     render_view_ids = [0, 1, 2, 3]
-    # render_view_ids = [0]
-
     global_start_frames = frames_start_end[0]
+    vstart, vend = VIDEO_RANGE
+    print("point nums:", gaussians._anchor.shape[0])
     for render_view_id in render_view_ids:
-        render_images = []
-        gt_list = []
-        render_list = []
-        # breakpoint()
-        print("point nums:",gaussians._anchor.shape[0])
-        all_time = 0
+        key = (name, iteration, render_view_id)
+        if key not in VIDEO_WRITERS:
+            VIDEO_WRITERS[key] = AsyncVideoWriter(os.path.join(base, 'videos', str(render_view_id), f'{vstart}_{vend}.mp4'))
+        video = VIDEO_WRITERS[key]
+        gt_list, render_list = [], []
         per_view_frames = frames_start_end[1] - frames_start_end[0]
-        
         start_frame = render_view_id * per_view_frames
-
         end_frame = start_frame + min(per_view_frames, opt.project_total_frames)
 
-        for idx, view in enumerate(tqdm(views[start_frame:end_frame], desc="Rendering progress")):
+        t0 = time()
+        # Cameras decode + resize their image in __getitem__ (CPU, ~70 ms/frame at N3DV size). Load them in worker
+        # processes, as training does, so that overlaps with rendering instead of serialising with it.
+        loader = DataLoader(views[start_frame:end_frame], batch_size=1, shuffle=False, num_workers=RENDER_WORKERS,
+                            collate_fn=_first, prefetch_factor=4 if RENDER_WORKERS else None)
+        for idx, view in enumerate(tqdm(loader, desc=f"Rendering view {render_view_id}")):
             clip_id = idx // clip_size
-
-            print('clip_id', clip_id)
-
-            voxel_visible_mask = prefilter_voxel(view, gaussians, pipeline, background, clip_id=clip_id)  # 判断是否可见 
+            voxel_visible_mask = prefilter_voxel(view, gaussians, pipeline, background, clip_id=clip_id)
             retain_grad = (iteration < opt.update_until and iteration >= 0)
-            # rendering = render(view, gaussians, pipeline, background, stage="fine", render_anchor="all", visible_mask=voxel_visible_mask, retain_grad=retain_grad)["render"]
-            time1 = time()
-
             rendering = render(view, gaussians, pipeline, background, stage="fine", visible_mask = voxel_visible_mask, retain_grad=retain_grad, clip_id=clip_id, render_mode=True)["render"]
-            time2 = time()
-
-            print(f"render time: {time2 - time1}")
-            all_time += (time2-time1)
-
-            render_images.append(to8b(rendering).transpose(1,2,0))
-
-            if idx == 1:
-                cv2.imwrite(f'./show/debug.jpg', to8b(rendering).transpose(1,2,0))
-
-            render_list.append(rendering)
-            if name in ["train", "test"]:
+            r8 = quantize8(rendering)
+            video.append(r8.permute(1, 2, 0).contiguous().cpu().numpy())
+            if name in ["train", "test"] and (RUN['metrics'] or RUN['save_png']):
                 if cam_type != "PanopticSports":
                     gt = view.original_image[0:3, :, :]
                 else:
-                    gt  = view['image'].cuda()
-                gt_list.append(gt)
+                    gt  = view['image']
+                gt = gt.cuda()
+                if RUN['metrics']:
+                    METRIC_ROWS.setdefault(key, []).append(frame_metrics(r8, quantize8(gt)))
+                if RUN['save_png']:
+                    gt_list.append(gt)
+            if RUN['save_png']:
+                render_list.append(rendering)
+        print(f"view {render_view_id}: {end_frame - start_frame} frames in {time() - t0:.2f} s")
 
-        time2=time()
-        print("FPS:",(end_frame - start_frame)/all_time)
+        if RUN['save_png']:
+            multithread_write(gt_list, gts_path, render_view_id, global_start_frames)
+            multithread_write(render_list, render_path, render_view_id, global_start_frames)
 
-        print("writing training images.") 
-        multithread_write(gt_list, gts_path, render_view_id, global_start_frames) 
-        print("writing rendering images.") 
-        multithread_write(render_list, render_path, render_view_id, global_start_frames)   # TODO： 这里保存图片的时候也要注意图片名称的问题，（视角/时间）
-                                                      # 这里的start_frame end_frame 不要这么写 因为这不是时序上的名称 正确的是 视角号 + start_frame
-
-        
 
 def render_sets( opt , hyper, dataset : ModelParams, frames_start_end, iteration : int, pipeline : PipelineParams,  skip_train : bool, skip_test : bool, skip_video: bool):
     with torch.no_grad():
@@ -295,6 +376,8 @@ if __name__ == "__main__":
     parser.add_argument("--skip_video", action="store_true")
     parser.add_argument("--configs", type=str)
     parser.add_argument("--frames_start_end", type=int, nargs=2, default=[0, 300], help="Start and end frames")
+    parser.add_argument("--save_png", action="store_true", help="also write renders/ and gt/ PNGs (old behaviour; slow)")
+    parser.add_argument("--metrics", action="store_true", help="compute PSNR/D-SSIM/MS-DSSIM/LPIPS per frame on the GPU and write {view}.csv like metrics.py")
 
     args = get_combined_args(parser)
     print("Rendering " , args.model_path)
@@ -317,6 +400,9 @@ if __name__ == "__main__":
     clip_nums = math.ceil((end - start) / clip_size)
 
     start_clip_id = start // clip_size
+    RUN.update(save_png=args.save_png, metrics=args.metrics)
+    VIDEO_RANGE = (start, end)
+    args_model_path = args.model_path
 
     for clip_id in range(start_clip_id, start_clip_id + clip_nums):
         start_end = (clip_id * clip_size, (clip_id + 1) * clip_size)
@@ -324,4 +410,10 @@ if __name__ == "__main__":
 
         for i_iteration in args.iteration:
             render_sets(op.extract(args), hp.extract(args),   model.extract(args), start_end, i_iteration, pipeline.extract(args), args.skip_train, args.skip_test, args.skip_video)
+
+    for w in VIDEO_WRITERS.values():   # flush the encoders (one MP4 per view)
+        w.close()
+        print('wrote', w.path)
+    if args.metrics:
+        write_metric_csvs()
         

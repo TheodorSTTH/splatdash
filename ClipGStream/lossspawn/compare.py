@@ -16,9 +16,10 @@ OUT = 'lossspawn/comparison'
 os.makedirs(OUT, exist_ok=True)
 RUNS = [  # label, model dir, run log, colour (categorical slots 1-4 in fixed order)
     ('COLMAP residuals', 'output/n3dv_sear_steak-10s-12clips', None, '#257de0'),
-    ('Loss-guided', 'output/n3dv_ls-loss-N120000-r0.5', 'logs/ls_loss.log', '#f47230'),
-    ('Random placement', 'output/n3dv_ls-random-N120000-r0.5', 'logs/ls_random.log', '#00b894'),
+    ('Loss-guided, r=0.5', 'output/n3dv_ls-loss-N120000-r0.5', 'logs/ls_loss.log', '#f47230'),
+    ('Random placement, r=0.5', 'output/n3dv_ls-random-N120000-r0.5', 'logs/ls_random.log', '#00b894'),
     ('No new anchors', 'output/n3dv_ls-none-N120000-r0.5', 'logs/ls_none.log', '#f2a600'),
+    ('Loss-guided, r=0.25', 'output/n3dv_ls-loss-N120000-r0.25', 'logs/ls_loss_r025.log', '#ee7fac'),
 ]
 CLIPS = range(1, 12)
 # COLMAP per-clip prep = patch-match stereo + fusion (from the step-5 logs) + step-6 downsample and
@@ -48,6 +49,8 @@ def last_test(d, k):
     if not os.path.exists(p):
         return None
     rows = list(csv.DictReader(open(p)))
+    if not rows or float(rows[-1]['iteration']) < 1000:     # clip still training
+        return None
     return {c: np.array([float(r[c]) for r in rows]) for c in rows[0]}
 
 

@@ -27,8 +27,6 @@ for k in $(seq ${FIRST:-1} 11); do
   $CURVES trainSourceClip.py $COMMON --ply_path $P --frames_start_end $((25*k)) $((25*k+25)) > $E_/train_clip$k.log 2>&1
 done
 echo "[$(date -u +%T)] render"
-$PY render.py $COMMON --ply_path $P --iteration $IT --frames_start_end 0 300 --skip_video --skip_train > $E_/render.log 2>&1
-$PY images2video.py -m $E_ --iteration $IT > /dev/null 2>&1
-$PY metrics.py -m $E_ --iteration $IT > $E_/metrics.log 2>&1
+$PY render.py $COMMON --ply_path $P --iteration $IT --frames_start_end 0 300 --skip_video --skip_train --metrics > $E_/render.log 2>&1   # streams MP4s + writes {view}.csv, no PNGs
 $PY $BASE/curves/plot_curves.py $E_/curves || true
 echo "[$(date -u +%T)] done $E_"

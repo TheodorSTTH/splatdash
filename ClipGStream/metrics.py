@@ -611,4 +611,7 @@ if __name__ == "__main__":
     for i_iteration in args.iteration:
     # evaluate_memory_efficient_static(args.model_path, iteration, 0, batch_size=100, gt_root_dir=gt_root_dir)
         for render_view_id in render_view_ids:
+            if not os.path.isdir(os.path.join(args.model_path, 'test', f'ours_{i_iteration}', 'renders', str(render_view_id))):
+                print(f'no PNG renders for view {render_view_id}: render.py --metrics already wrote {render_view_id}.csv (or rerun it with --save_png)')
+                continue
             evaluate_memory_efficient_static(args.model_path, i_iteration, render_view_id, batch_size=100, gt_root_dir=gt_root_dir)

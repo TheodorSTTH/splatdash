@@ -28,6 +28,9 @@ def mergeImages(root_path):
         image_paths = glob.glob(f'{image_dir_path}/*.png')
 
         image_paths = sorted(image_paths, key=imageSortedFn)
+        if not image_paths:   # render.py now streams the MP4 itself and writes PNGs only with --save_png
+            print(f'no PNGs in {image_dir_path}: keeping the MP4 render.py wrote')
+            continue
         output_dir_path = f'{output_root_path}/{render_view_id}'
         os.makedirs(output_dir_path, exist_ok=True)
 

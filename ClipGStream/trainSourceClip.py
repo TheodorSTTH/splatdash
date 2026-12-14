@@ -40,6 +40,7 @@ from utils.general_utils import safe_state
 import uuid
 from tqdm import tqdm
 from utils.image_utils import psnr
+from utils.grad_utils import sanitize_grads_
 from argparse import ArgumentParser, Namespace
 from arguments import ModelParams, PipelineParams, OptimizationParams,ModelHiddenParams
 import matplotlib.pyplot as plt
@@ -336,29 +337,29 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
             
             loss.backward()
 
-            for param in gaussians.dynamic_module.parameters():  
-                if param.grad is not None: 
-                    if torch.isnan(param.grad).any():
-                        pass
-                    param.grad.nan_to_num_()     
-
-                    torch.clamp_(param.grad, -1000, 1000)
+            # Prevent gradient explosion / numerical anomalies: NaN -> 0, clamp to [-1000, 1000].
+            # One fused pass, bit-identical to the former nan_to_num_() + clamp_() (utils/grad_utils.py);
+            # the former `if torch.isnan(param.grad).any(): pass` (an extra pass and a host sync, no effect) is gone.
+            sanitize_grads_(gaussians.dynamic_module.parameters())
                     
 
-            if torch.isnan(loss).any():
-                print("loss is nan,end training, reexecv program now.")
-                return 
-                # os.execv(sys.executable, [sys.executable] + sys.argv)
+            # NaN-loss check moved to the logging block below (every 10 iterations, via the EMA) to avoid a
+            # GPU->CPU sync every iteration.
 
             iter_end.record()
 
             with torch.no_grad():
                 # Progress bar
-                ema_loss_for_log = 0.4 * loss.item() + 0.6 * ema_loss_for_log  
+                # kept on the GPU and read back only every 10 iterations (loss.item() every iteration forced a sync)
+                ema_loss_for_log = 0.4 * loss.detach() + 0.6 * ema_loss_for_log
                 total_point = gaussians.get_anchor.shape[0]  
                 if iteration % 10 == 0 :  
+                    ema_val = float(ema_loss_for_log)
+                    if math.isnan(ema_val):   # the EMA turns NaN if any loss since the last check was NaN
+                        print("loss is nan,end training, reexecv program now.")
+                        return
                     writer.add_scalar("Loss", loss.item(), iteration)  # add scale
-                    progress_bar.set_postfix({"Loss": f"{ema_loss_for_log:.{7}f}" ,  
+                    progress_bar.set_postfix({"Loss": f"{ema_val:.{7}f}" ,  
                                                 "psnr": f"{psnr_:.{2}f}" ,  
                                                 "point":f"{total_point}"})  
                     progress_bar.update(10)
@@ -367,7 +368,7 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
                     progress_bar.close()
 
                 if stage == "fine" :
-                    training_report(args, gaussians, tb_writer, iteration, Ll1, loss, l1_loss, iter_start.elapsed_time(iter_end), \
+                    training_report(args, gaussians, tb_writer, iteration, Ll1, loss, l1_loss, 0.0, \
                                     testing_iterations, scene, render, [ pipe , background  ], stage, scene.dataset_type, logger)
 
                 global_iteration = iteration + cur_clip * per_clip_iter
@@ -382,7 +383,7 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
 
 
                 if iteration % 100 == 0 :
-                    torch.cuda.empty_cache()
+                    pass  # was torch.cuda.empty_cache(): released cached blocks only to re-allocate them next iteration
 
                 elif iteration == opt.update_until:  # 15000 删除缓存
                     del gaussians.opacity_accum

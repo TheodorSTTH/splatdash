@@ -1,0 +1,25 @@
+[15:52:40] spawn clip 1
+[15:52:54] source clip 1
+[15:55:37] spawn clip 2
+[15:56:05] source clip 2
+[15:58:50] spawn clip 3
+[15:59:18] source clip 3
+[16:02:03] spawn clip 4
+[16:02:31] source clip 4
+[16:05:16] spawn clip 5
+[16:05:44] source clip 5
+[16:08:29] spawn clip 6
+[16:08:58] source clip 6
+[16:11:43] spawn clip 7
+[16:12:11] source clip 7
+[16:14:57] spawn clip 8
+[16:15:25] source clip 8
+[16:18:10] spawn clip 9
+[16:18:39] source clip 9
+[16:21:24] spawn clip 10
+[16:21:53] source clip 10
+[16:24:38] spawn clip 11
+[16:25:07] source clip 11
+[16:27:53] render
+wrote output/n3dv_ls-loss-N120000-r0.25/curves/training_curves.png, final_per_clip.png, summary.csv
+[16:34:36] done output/n3dv_ls-loss-N120000-r0.25

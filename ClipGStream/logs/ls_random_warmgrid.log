@@ -1,0 +1,10 @@
+[07:33:11] spawn clip 1
+[07:33:24] source clip 1
+[07:36:08] spawn clip 2
+[07:36:34] source clip 2
+[07:39:17] spawn clip 3
+[07:39:44] source clip 3
+[07:42:26] spawn clip 4
+[07:42:52] source clip 4
+wrote output/n3dv_ls-random-N120000-r0.5-warmgrid/curves/training_curves.png, final_per_clip.png, summary.csv
+[07:45:35] done output/n3dv_ls-random-N120000-r0.5-warmgrid (clips 1-4, no render)

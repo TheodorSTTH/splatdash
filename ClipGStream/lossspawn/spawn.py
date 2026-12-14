@@ -35,7 +35,13 @@ from scene import ReferenceClipScene, ReferenceClipGaussianModel, SourceClipScen
 from scene.dataset_readers import sceneLoadTypeCallbacks  # noqa: E402
 from scene.spacetime_dataset import FourDGSdataset  # noqa: E402
 from gaussian_renderer import prefilter_voxel, generate_full_neural_gaussians  # noqa: E402
-from diff_gaussian_rasterization import GaussianRasterizationSettings, GaussianRasterizer  # noqa: E402
+# Rasterizer: 'snug' (default) = SnugBox + AccuTile tile binning (submodules/diff-gaussian-rasterization-snug):
+# identical images and gradients, fewer Gaussian-tile pairs. CLIPGS_RASTERIZER=orig selects the original.
+import os as _os
+if _os.environ.get('CLIPGS_RASTERIZER', 'snug') == 'orig':
+    from diff_gaussian_rasterization import GaussianRasterizationSettings, GaussianRasterizer  # noqa: E402
+else:
+    from diff_gaussian_rasterization_snug import GaussianRasterizationSettings, GaussianRasterizer  # noqa: E402
 from utils.loss_utils import ssim  # noqa: E402
 from plyfile import PlyData, PlyElement  # noqa: E402
 
@@ -324,6 +330,9 @@ new_xyz = bmin + (pijk + torch.rand_like(pijk)) * vs
 log['distinct_voxels_picked'] = int(torch.unique(pick).numel())
 xyz = torch.cat([carried, new_xyz], 0)
 write_ply(args.out_ply, xyz.cpu().numpy())
+# which rows of clip k-1's residual file (history/point/{k-1}.ply) the carried anchors are; they are the
+# first n_carried rows of out_ply. Used by train_carry.py to carry their trained parameters.
+np.save(args.out_ply + '.carried_idx.npy', (carry_idx if carried.shape[0] else torch.zeros(0, dtype=torch.long)).cpu().numpy())
 log['n_written'] = int(xyz.shape[0])
 t = tick('sampling_and_write', t)
 timings['total'] = round(time.perf_counter() - T0, 3)
