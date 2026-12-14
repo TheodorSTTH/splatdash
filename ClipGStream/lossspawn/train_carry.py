@@ -1,5 +1,7 @@
 """Train a ClipGStream source clip with what the previous clip learned carried over (env switches):
   CARRY_FEATURES=1 (default 1): carried anchors keep their trained parameters (below).
+  PRUNE_RES=p      (default 0): LightGaussian per-anchor pruning of this clip's residual anchors at iteration
+                   PRUNE_AT (500), see lr_with_prune and lossspawn/prune.py (PRUNE_BETA, PRUNE_VIEW_FRAC).
   WARM_GRID=1      (default 0): the clip's motion grid (SpaceTimeHashingField: 4D hash grid + mask MLP and
                    its bounding box) starts from clip k-1's trained grid history/FDHash_{k-1}.pth instead of
                    from scratch; it stays fully trainable with a fresh Adam state. Note the grid's time input
@@ -95,6 +97,48 @@ def setup_with_warm_grid(self, *a, **k):
     return out
 
 
+PRUNE_RES = float(os.environ.get('PRUNE_RES', '0'))        # fraction of this clip's residual anchors to remove
+PRUNE_AT = int(os.environ.get('PRUNE_AT', '500'))          # ... at the start of this iteration
+PRUNE_BETA = float(os.environ.get('PRUNE_BETA', '0.1'))    # LightGaussian volume exponent
+PRUNE_VIEW_FRAC = float(os.environ.get('PRUNE_VIEW_FRAC', '0.2'))   # share of the clip's training images scored
+orig_lr = SourceClipGaussianModel.update_learning_rate
+
+
+def lr_with_prune(self, iteration, *a, **k):
+    """PRUNE_RES > 0: at iteration PRUNE_AT, score every anchor of this clip (lossspawn/prune.py, LightGaussian
+    score summed over each anchor's children and over a PRUNE_VIEW_FRAC subset of the clip's training images)
+    and remove the lowest-scoring PRUNE_RES fraction of the RESIDUAL anchors. Reference anchors are untouched.
+    Training then continues with the remaining anchors; the clip's saved residuals (history/point/k.ply) are the
+    pruned set, so the next clip carries from the survivors."""
+    if PRUNE_RES > 0 and iteration == PRUNE_AT and not getattr(self, '_pruned', False):
+        import json, time
+        from lossspawn.prune import anchor_scores, keep_mask_from_scores, prune_residuals, sample_cams
+        fr = sys._getframe(1)
+        while fr is not None and fr.f_code.co_name != 'scene_reconstruction':
+            fr = fr.f_back
+        L = fr.f_locals
+        t0 = time.perf_counter()
+        cams = sample_cams(L['scene'].getTrainCameras(), PRUNE_VIEW_FRAC)
+        scores = anchor_scores(self, cams, L['pipe'], clip_id=L['cur_clip'], beta=PRUNE_BETA)
+        n_ref = self.referenceClipGaussianModel.get_anchor.shape[0]
+        res = scores[n_ref:]
+        keep = keep_mask_from_scores(res, PRUNE_RES)
+        n_before = int(keep.shape[0])
+        prune_residuals(self, keep)
+        torch.cuda.synchronize()
+        log = dict(clip=int(L['cur_clip']), iteration=iteration, ratio=PRUNE_RES, beta=PRUNE_BETA, views_scored=len(cams),
+                   n_reference=int(n_ref), n_residual_before=n_before, n_residual_after=int(keep.sum()),
+                   residual_score_share_kept=float(res[keep].sum() / res.sum().clamp(min=1e-30)),
+                   residual_zero_score=int((res == 0).sum()), seconds=round(time.perf_counter() - t0, 2))
+        os.makedirs(os.path.join(arg('-m'), 'prune'), exist_ok=True)
+        json.dump(log, open(os.path.join(arg('-m'), 'prune', f'prune_clip{log["clip"]:02d}.json'), 'w'), indent=1)
+        print('[prune-res]', log)
+        self._pruned = True
+    return orig_lr(self, iteration, *a, **k)
+
+
+if PRUNE_RES > 0:
+    SourceClipGaussianModel.update_learning_rate = lr_with_prune
 if os.environ.get('CARRY_FEATURES', '1') == '1':
     SourceClipGaussianModel.create_source_anchors_with_reference = create_with_carry
 if os.environ.get('WARM_GRID', '0') == '1':

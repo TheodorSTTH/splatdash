@@ -282,3 +282,16 @@ RasterizeGaussiansfilterCUDA(
   }
   return radii;
 }
+
+torch::Tensor CountHitsCUDA(const int P, const int R, const int W, const int H,
+	const torch::Tensor& geomBuffer, const torch::Tensor& binningBuffer, const torch::Tensor& imageBuffer)
+{
+	torch::Tensor hits = torch::zeros({P}, geomBuffer.options().dtype(torch::kFloat32));
+	if (P > 0 && R > 0)
+		CudaRasterizer::Rasterizer::countHits(P, R, W, H,
+			reinterpret_cast<char*>(geomBuffer.contiguous().data_ptr()),
+			reinterpret_cast<char*>(binningBuffer.contiguous().data_ptr()),
+			reinterpret_cast<char*>(imageBuffer.contiguous().data_ptr()),
+			hits.data_ptr<float>());
+	return hits;
+}

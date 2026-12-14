@@ -501,3 +501,48 @@ void CudaRasterizer::Rasterizer::backward(
 		(glm::vec3*)dL_dscale,
 		(glm::vec4*)dL_drot), debug)
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// Per-Gaussian pixel-hit counting for pruning scores (LightGaussian). One thread per pixel walks its tile's
+// depth-sorted list with exactly renderCUDA's forward rule and counts every Gaussian that contributes.
+__global__ void countHitsCUDA(const uint2* __restrict__ ranges, const uint32_t* __restrict__ point_list, int W, int H,
+	const float2* __restrict__ points_xy_image, const float4* __restrict__ conic_opacity, float* __restrict__ hits)
+{
+	const uint32_t horizontal_blocks = (W + BLOCK_X - 1) / BLOCK_X;
+	const uint32_t px = blockIdx.x * BLOCK_X + threadIdx.x, py = blockIdx.y * BLOCK_Y + threadIdx.y;
+	if (px >= W || py >= H)
+		return;
+	const float2 pixf = { (float)px, (float)py };
+	const uint2 range = ranges[blockIdx.y * horizontal_blocks + blockIdx.x];
+	float T = 1.0f;
+	for (uint32_t i = range.x; i < range.y; i++)
+	{
+		const uint32_t id = point_list[i];
+		const float2 xy = points_xy_image[id];
+		const float2 d = { xy.x - pixf.x, xy.y - pixf.y };
+		const float4 con_o = conic_opacity[id];
+		const float power = -0.5f * (con_o.x * d.x * d.x + con_o.z * d.y * d.y) - con_o.y * d.x * d.y;
+		if (power > 0.0f)
+			continue;
+		const float alpha = min(0.99f, con_o.w * exp(power));
+		if (alpha < 1.0f / 255.0f)
+			continue;
+		const float test_T = T * (1 - alpha);
+		if (test_T < 0.0001f)
+			break;
+		atomicAdd(&hits[id], 1.0f);
+		T = test_T;
+	}
+}
+
+void CudaRasterizer::Rasterizer::countHits(const int P, int R, const int width, int height,
+	char* geom_buffer, char* binning_buffer, char* img_buffer, float* hits)
+{
+	GeometryState geomState = GeometryState::fromChunk(geom_buffer, P);
+	BinningState binningState = BinningState::fromChunk(binning_buffer, R);
+	ImageState imgState = ImageState::fromChunk(img_buffer, width * height);
+	const dim3 tile_grid((width + BLOCK_X - 1) / BLOCK_X, (height + BLOCK_Y - 1) / BLOCK_Y, 1);
+	const dim3 block(BLOCK_X, BLOCK_Y, 1);
+	countHitsCUDA << <tile_grid, block >> > (imgState.ranges, binningState.point_list, width, height,
+		geomState.means2D, geomState.conic_opacity, hits);
+}

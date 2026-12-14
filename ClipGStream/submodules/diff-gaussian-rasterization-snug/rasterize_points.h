@@ -82,3 +82,6 @@ RasterizeGaussiansfilterCUDA(
     const int image_width,
 	const bool prefiltered,
 	const bool debug);
+// Pixels each Gaussian contributed to in a finished rasterize_gaussians call (LightGaussian pruning score).
+torch::Tensor CountHitsCUDA(const int P, const int R, const int W, const int H,
+	const torch::Tensor& geomBuffer, const torch::Tensor& binningBuffer, const torch::Tensor& imageBuffer);

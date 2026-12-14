@@ -103,6 +103,12 @@ namespace CudaRasterizer
 			float* dL_dscale,
 			float* dL_drot,
 			bool debug);
+
+		// LightGaussian-style hit counting: replays the forward blend of a finished rasterize call (its geom/binning/
+		// image buffers) and adds, per Gaussian, the number of pixels it contributed to (alpha >= 1/255, pixel not yet
+		// saturated: exactly renderCUDA's rule) into hits[P].
+		static void countHits(const int P, int R, const int width, int height,
+			char* geom_buffer, char* binning_buffer, char* image_buffer, float* hits);
 	};
 };
 
