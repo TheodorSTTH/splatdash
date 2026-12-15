@@ -133,6 +133,8 @@ def generate_neural_gaussians_fast(viewpoint_camera, pc, visible_mask):
     t = viewpoint_camera.time
     t = float(t.item() if torch.is_tensor(t) else t)
     dy_feat, _ = hash_field_nosync(pc.dynamic_module, anchor, t)
+    if getattr(pc, '_static_dy', None) is not None:   # utils/static_probe.py: static anchors' time-independent feature
+        dy_feat = torch.where(pc._static_sel.index_select(0, idx)[:, None], pc._static_dy.index_select(0, idx), dy_feat)
     feat = torch.cat([sta_feat, dy_feat], dim=-1) if pc.opt.open_feat_cat else sta_feat + dy_feat
     if FUSED_DEC:
         neural_opacity, color, cov, off = _decode_fused(pc, feat)
@@ -146,4 +148,14 @@ def generate_neural_gaussians_fast(viewpoint_camera, pc, visible_mask):
     mask = (neural_opacity > 0).view(-1)
     opacity = torch.relu(neural_opacity)
     xyz, scaling, rot = neural_gaussians(anchor, gscale, cov, off, K)
+    occ = getattr(pc, '_static_occ', None)
+    if occ is not None:   # utils/static_cache.py layer mode: hide dynamic children behind the opaque static layer
+        opacity = opacity * occ(xyz)[:, None]
+    rows = getattr(pc, '_static_extra', None)
+    if rows is not None:  # utils/static_cache.py splats mode: append the cached static children (constants)
+        sx = [t.index_select(0, rows) for t in pc._static_all]
+        xyz, color, opacity, scaling, rot = (torch.cat([a, b]) for a, b in
+                                             zip((xyz, color, opacity, scaling, rot), (sx[0], sx[1], sx[2], sx[3], sx[4])))
+        neural_opacity = torch.cat([neural_opacity, sx[5]])
+        mask = torch.cat([mask, sx[5].view(-1) > 0])
     return xyz, color, opacity, scaling, rot, neural_opacity, mask

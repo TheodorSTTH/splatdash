@@ -607,7 +607,7 @@ PerGaussianRenderCUDA(
 				Register_dL_dcolors[ch] += weight * dL_dchannel;
 				dL_dalpha += ((c[ch] * T) - (1.0f / (1.0f - alpha)) * (-ar[ch])) * dL_dchannel;
 
-				bg_dot_dpixel += bg_color[ch] * dL_dpixel[ch];
+				bg_dot_dpixel += bg_color[ch * H * W + pix_id] * dL_dpixel[ch];   // per-pixel background
 			}
 
 			// // add the gradient contribution of this pixel's depth to the gaussian

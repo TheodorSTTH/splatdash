@@ -49,6 +49,14 @@ std::function<float*(size_t N)> resizeFloatFunctional(torch::Tensor& t) {
     return lambda;
 }
 
+// Per-pixel background: the render kernels read bg[ch * H * W + pix]. A (3,) colour is expanded to a (3, H, W) image
+// (identical result); a (3, H, W) image composites the rendered Gaussians over it (T_final * bg, with its gradient).
+static torch::Tensor bg_image(const torch::Tensor& background, int H, int W) {
+	if (background.numel() == 3) return background.reshape({3, 1, 1}).expand({3, H, W}).contiguous();
+	TORCH_CHECK(background.numel() == 3LL * H * W, "background must be (3,) or (3, H, W)");
+	return background.contiguous();
+}
+
 std::tuple<int, int, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor>
 RasterizeGaussiansCUDA(
 	const torch::Tensor& background,
@@ -81,6 +89,7 @@ RasterizeGaussiansCUDA(
   const int P = means3D.size(0);
   const int H = image_height;
   const int W = image_width;
+  torch::Tensor bg_img = bg_image(background, H, W);
 
   auto int_opts = means3D.options().dtype(torch::kInt32);
   auto float_opts = means3D.options().dtype(torch::kFloat32);
@@ -123,7 +132,7 @@ RasterizeGaussiansCUDA(
 		imgFunc,
 		sampleFunc,
 	    P, degree, M,
-		background.contiguous().data<float>(),
+		bg_img.data<float>(),
 		W, H,
 		means3D.contiguous().data<float>(),
 		dc.contiguous().data_ptr<float>(),
@@ -186,6 +195,7 @@ std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Te
   const int P = means3D.size(0);
   const int H = dL_dout_color.size(1);
   const int W = dL_dout_color.size(2);
+  torch::Tensor bg_img = bg_image(background, H, W);
   
   int M = 0;
   if(sh.size(0) != 0)
@@ -208,7 +218,7 @@ std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Te
   if(P != 0)
   {  
 	  CudaRasterizer::Rasterizer::backward(P, degree, M, R, B,
-	  background.contiguous().data<float>(),
+	  bg_img.data<float>(),
 	  W, H, 
 	  means3D.contiguous().data<float>(),
 	  dc.contiguous().data<float>(),

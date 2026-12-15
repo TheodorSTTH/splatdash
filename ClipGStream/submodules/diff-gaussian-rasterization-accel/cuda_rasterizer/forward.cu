@@ -432,7 +432,7 @@ renderCUDA(
 		final_T[pix_id] = T;
 		n_contrib[pix_id] = last_contributor;
 		for (int ch = 0; ch < CHANNELS; ch++)
-			out_color[ch * H * W + pix_id] = C[ch] + T * bg_color[ch];
+			out_color[ch * H * W + pix_id] = C[ch] + T * bg_color[ch * H * W + pix_id];   // per-pixel background (rasterize_points.cu expands a colour)
 		invdepth[pix_id] = expected_invdepth;
 	}
 

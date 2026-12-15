@@ -638,6 +638,8 @@ class SourceClipGaussianModel:
             keep = torch.from_numpy(np.load(refkeep)).bool()
             slice_reference_anchors(self.referenceClipGaussianModel, keep)
             print(f'[refkeep] clip {self.clip_id}: {int(keep.sum())} of {keep.shape[0]} reference anchors ({refkeep})')
+        from utils import static_cache   # CLIPGS_STATIC: this clip's static anchors and their fixed motion features
+        static_cache.load(self, path)
 
     def load_dynamic_module(self):
         clip_id = self.clip_id

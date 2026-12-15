@@ -179,7 +179,13 @@ def storePly(path, xyz, rgb):
 def colmap_format_infos(dataset,split):
     # loading
     cameras = []
-    image = dataset[0][0]
+    if os.environ.get('CLIPGS_STREAM_LEAN', '0') == '1' and getattr(dataset, 'img_whs_cps', None):
+        # lossspawn/stream_loop.py lean mode: the shared placeholder image only gives the cameras their size (training
+        # images come from utils/gpu_views.py); skip decoding + resizing a full frame for it
+        w, h = dataset.img_whs_cps[0]
+        image = torch.zeros(3, int(h), int(w))
+    else:
+        image = dataset[0][0]
     if split == "train":
         for idx in tqdm(range(len(dataset))):
             image_path = None

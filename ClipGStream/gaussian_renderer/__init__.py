@@ -79,6 +79,9 @@ def generate_full_neural_gaussians(viewpoint_camera, pc,  visible_mask=None, is_
     timestamp = timestamp.to(anchor.device).repeat(anchor.shape[0],1) 
 
     dy_feat, dy_factor = pc.dynamic_module(anchor, timestamp)
+    if getattr(pc, '_static_dy', None) is not None:   # utils/static_cache.py: static anchors' fixed motion feature
+        _ssel = pc._static_sel[visible_mask]
+        dy_feat = torch.where(_ssel[:, None], pc._static_dy[visible_mask].to(dy_feat.dtype), dy_feat)
 
     sta_feat = pc.get_anchor_feat[time_mask][visible_mask]  # [N,32]          
 
@@ -357,6 +360,30 @@ def prefilter_voxel(viewpoint_camera, pc, pipe, bg_color : torch.Tensor, scaling
         return prefilter_voxel_2dgs(viewpoint_camera, pc, pipe, bg_color, scaling_modifier, override_color, clip_id, timestamp)
     else:
         assert False, f"Current codes don't support primivie_type: {primitive_type} "
+
+def render_splats(viewpoint_camera, splats, pipe, bg_color, scaling_modifier=1.0, aux=False):
+    """utils/static_cache.py: rasterise fixed, already decoded children (xyz, color, opacity, scaling, rot) -> image;
+    aux=True (accel rasteriser): also their alpha (1 - final transmittance) and expected inverse depth (H, W)."""
+    xyz, color, opacity, scaling, rot = splats[:5]
+    tanfovx = math.tan(viewpoint_camera.FoVx * 0.5)
+    tanfovy = math.tan(viewpoint_camera.FoVy * 0.5)
+    raster_settings = GaussianRasterizationSettings(
+        image_height=int(viewpoint_camera.image_height), image_width=int(viewpoint_camera.image_width),
+        tanfovx=tanfovx, tanfovy=tanfovy, bg=bg_color, scale_modifier=scaling_modifier,
+        viewmatrix=viewpoint_camera.world_view_transform.cuda(), projmatrix=viewpoint_camera.full_proj_transform.cuda(),
+        sh_degree=1, campos=viewpoint_camera.camera_center.cuda(), prefiltered=False, debug=pipe.debug)
+    kw = dict(means3D=xyz, means2D=torch.zeros_like(xyz), shs=None, opacities=opacity, scales=scaling, rotations=rot,
+              cov3D_precomp=None)
+    if not aux:
+        image, _ = GaussianRasterizer(raster_settings=raster_settings)(colors_precomp=color, **kw)
+        return image
+    from utils.rasterizer_select import PKG
+    base = PKG.GaussianRasterizer(raster_settings=raster_settings)
+    image, _, invd = PKG.GaussianRasterizer.forward(base, colors_precomp=color, **kw)
+    base.raster_settings = raster_settings._replace(bg=torch.zeros(3, device='cuda'))
+    alpha = PKG.GaussianRasterizer.forward(base, colors_precomp=torch.ones_like(color), **kw)[0][0]
+    return image, alpha, invd.reshape(alpha.shape)
+
 
 def render_3dgs(viewpoint_camera, pc, pipe, bg_color : torch.Tensor, opt_thro = 0.0, stage="coarse", scaling_modifier = 1.0, iteration = 30000 , retain_grad=False , render_anchor=False, visible_mask=None, clip_id=0, render_mode=False):
     """

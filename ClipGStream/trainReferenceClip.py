@@ -245,15 +245,38 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
     if clip_nums != 1:
         assert False, "training reference clip only support one clip."
 
+    # CLIPGS_REF_FAST=1: clip 0 with the source clips' live pipeline (as trainSourceClip.py): training images
+    # pre-scaled on the GPU (utils/gpu_views.py, CLIPGS_LOAD_SCALE decode) under the CLIPGS_RES schedule, the
+    # motion-weighted L1 (CLIPGS_MOTION_ALPHA), fused SSIM (CLIPGS_SSIM), the extra L2 term (CLIPGS_L2) and fused
+    # Adam. The decoder MLPs and the hash grid are trained here, so the source-clip-only paths (fixed decoder,
+    # sync-free neural Gaussians, hash Adam, masked Adam) do not apply.
+    REF_FAST = os.environ.get('CLIPGS_REF_FAST', '0') == '1'
+    L2_W = float(os.environ.get('CLIPGS_L2', '0'))
+    gpu_views = res_sched = None
     if True:
         viewpoint_stack = scene.getTrainCamerasByCipId(cur_clip)    #
-        viewpoint_stack_loader = DataLoader(viewpoint_stack, batch_size=opt.batch_size,shuffle=True,num_workers=32,collate_fn=list)
-        random_loader = True
-        loader = iter(viewpoint_stack_loader)
+        if REF_FAST:
+            from utils.res_schedule import from_env as res_schedule_from_env
+            from utils.gpu_views import GPUViews, schedule_scales
+            from utils.fast_adam import _rebuild
+            res_sched = res_schedule_from_env(viewpoint_stack)
+            gpu_views = GPUViews(viewpoint_stack, schedule_scales(res_sched, per_clip_iter), cur_clip, per_clip_iter)
+            print(f'[ref-fast] {gpu_views.desc}; schedule {res_sched.desc if res_sched is not None else "full"}')
+            gaussians.optimizer = _rebuild(gaussians.optimizer, torch.optim.Adam, fused=True)
+            gaussians.dy_optimizer = _rebuild(gaussians.dy_optimizer, torch.optim.Adam, fused=True)
+            torch.cuda.synchronize(); _t_train = time.perf_counter()
+        else:
+            viewpoint_stack_loader = DataLoader(viewpoint_stack, batch_size=opt.batch_size,shuffle=True,num_workers=32,collate_fn=list)
+            random_loader = True
+            loader = iter(viewpoint_stack_loader)
 
         for iteration in range(0, per_clip_iter):
             iter_start.record()
-            if  opt.dataloader and not load_in_memory: # here
+            if REF_FAST:
+                view_idx = gpu_views.next_index()
+                _s = res_sched.scale(iteration) if res_sched is not None else 1
+                viewpoint_cams = [gpu_views.view(view_idx, _s)]
+            elif  opt.dataloader and not load_in_memory: # here
                 try:
                     viewpoint_cams = next(loader) 
                 except StopIteration:   
@@ -277,9 +300,16 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
 
             gt_image = viewpoint_cam.original_image.cuda()
 
-            Ll1 = l1_loss(image, gt_image)   
+            if REF_FAST:
+                from utils.loss_utils import train_ssim
+                from utils.motion_map import weighted_l1
+                l1_w = gpu_views.weight(view_idx, _s)
+                Ll1 = weighted_l1(image, gt_image, l1_w, normalise=gpu_views.fast_motion) if l1_w is not None else l1_loss(image, gt_image)
+                ssim_loss = 1.0 - train_ssim(image, gt_image)
+            else:
+                Ll1 = l1_loss(image, gt_image)   
 
-            ssim_loss = (1.0 - ssim(image, gt_image)[0])  
+                ssim_loss = (1.0 - ssim(image, gt_image)[0])  
 
             scaling_reg =  scaling.prod(dim=1).mean()    
             
@@ -294,6 +324,8 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
                     cv2.imwrite(f'{args.model_path}/debug/{cur_clip}/{cur_clip * per_clip_iter + iteration}.jpg', display_image)
 
             loss = (1.0 - opt.lambda_dssim) * Ll1 + opt.lambda_dssim * ssim_loss  + 0.01 * scaling_reg 
+            if REF_FAST and L2_W > 0:
+                loss = loss + L2_W * (image - gt_image).pow(2).mean()
 
             if stage == "fine" and hyper.time_smoothness_weight != 0 and not opt.hash :  
                 # tv_loss = 0
@@ -383,6 +415,9 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
                     gaussians.dy_optimizer.zero_grad(set_to_none = True)
                     
 
+        if REF_FAST:
+            torch.cuda.synchronize()
+            print(f'[ref-fast] {per_clip_iter} iterations in {time.perf_counter() - _t_train:.2f} s', flush=True)
         logger.info("\n[ITER {}] Saving Gaussians".format(global_iteration))
         scene.save(global_iteration)
 

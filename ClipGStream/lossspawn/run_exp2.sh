@@ -26,7 +26,7 @@ COMMON="--iterations $IT --clip_size 25 -s $D -m $E_ --configs $CFG $DSARGS"
 if [ -z "$FIRST" ]; then
   mkdir -p $E_/history/point $E_/point_cloud $E_/curves $P
   cp $BASE/history/point/0.ply $E_/history/point/; cp $BASE/history/FDHash_0.pth $E_/history/
-  cp -r $BASE/history/decoder $E_/history/; cp -r $BASE/point_cloud/iteration_999 $E_/point_cloud/
+  cp -r $BASE/history/decoder $E_/history/; cp -r $BASE/point_cloud/iteration_* $E_/point_cloud/
   cp $BASE/cfg_args $E_/ 2>/dev/null || true
   cp $BASE/curves/clip00_* $E_/curves/
   ln -sfn ${REFPLY:-$D/plys/0.ply} $P/0.ply   # REFPLY: the point cloud BASE's clip 0 was trained from

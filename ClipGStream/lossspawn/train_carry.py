@@ -35,7 +35,7 @@ sys.path.insert(0, REPO)
 from plyfile import PlyData  # noqa: E402
 from scene import SourceClipGaussianModel  # noqa: E402
 
-HARNESS = os.path.join(REPO, 'output', 'n3dv_sear_steak-10s-12clips', 'curves', 'train_curves.py')
+HARNESS = os.path.join(REPO, 'lossspawn', 'train_curves.py')   # copy of output/n3dv_sear_steak-10s-12clips/curves/train_curves.py (+ CURVES_NOMEM)
 
 
 def arg(name):
@@ -359,5 +359,11 @@ if True:   # setup_wrapped also logs the learning rates
     SourceClipGaussianModel.training_setup = setup_wrapped
 if ADAM_MODE == 'sparse':
     install_visibility_capture()
+if float(os.environ.get('CLIPGS_STATIC', '0')) > 0:   # utils/static_cache.py (after the prune / carry wrappers)
+    from utils import static_cache
+    static_cache.install()
+if os.environ.get('CLIPGS_STATIC_PROBE', '0') == '1':   # debug measurement, utils/static_probe.py
+    from utils import static_probe
+    static_probe.install()
 sys.argv = [HARNESS] + sys.argv[1:]
 runpy.run_path(HARNESS, run_name='__main__')

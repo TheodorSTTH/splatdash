@@ -1,0 +1,15 @@
+[06:05:08] spawn clip 1
+[06:05:09] source clip 1
+[stream] {'clip': 1, 'spawn_s': 0.735, 'train_script_s': 2.112, 'cleanup_s': 0.207, 'total_s': 3.054, 'mem_after_cleanup_mb': 127.8, 'phases_s': {'spawn': 0.735, 'imports': 0.347, 'codesave': 0.073, 'config': 0.012, 'logger': 0.002, 'args': 0.023, 'models': 0.0, 'scene': 0.133, 'training_setup': 0.014, 'gpu_views': 0.492, 'views': 0.0, 'iterations': 1.003, 'save': 0.012, 'gc': 0.207, 'empty_cache': 0.0}}
+[06:05:11] spawn clip 2
+[06:05:11] source clip 2
+[stream] {'clip': 2, 'spawn_s': 0.048, 'train_script_s': 1.156, 'cleanup_s': 0.011, 'total_s': 1.215, 'mem_after_cleanup_mb': 175.9, 'phases_s': {'spawn': 0.048, 'imports': 0.005, 'codesave': 0.002, 'config': 0.004, 'logger': 0.003, 'args': 0.025, 'models': 0.0, 'scene': 0.165, 'training_setup': 0.003, 'gpu_views': 0.052, 'views': 0.0, 'iterations': 0.888, 'save': 0.009, 'gc': 0.011, 'empty_cache': 0.0}}
+[06:05:13] spawn clip 3
+[06:05:13] source clip 3
+[stream] {'clip': 3, 'spawn_s': 0.06, 'train_script_s': 1.155, 'cleanup_s': 0.011, 'total_s': 1.227, 'mem_after_cleanup_mb': 174.5, 'phases_s': {'spawn': 0.06, 'imports': 0.005, 'codesave': 0.002, 'config': 0.004, 'logger': 0.003, 'args': 0.024, 'models': 0.0, 'scene': 0.165, 'training_setup': 0.003, 'gpu_views': 0.052, 'views': 0.0, 'iterations': 0.889, 'save': 0.008, 'gc': 0.011, 'empty_cache': 0.0}}
+[06:05:14] spawn clip 4
+[06:05:14] source clip 4
+[stream] {'clip': 4, 'spawn_s': 0.051, 'train_script_s': 1.072, 'cleanup_s': 0.01, 'total_s': 1.134, 'mem_after_cleanup_mb': 174.5, 'phases_s': {'spawn': 0.051, 'imports': 0.005, 'codesave': 0.002, 'config': 0.004, 'logger': 0.003, 'args': 0.025, 'models': 0.0, 'scene': 0.163, 'training_setup': 0.003, 'gpu_views': 0.05, 'views': 0.0, 'iterations': 0.808, 'save': 0.008, 'gc': 0.01, 'empty_cache': 0.0}}
+[stream] background checkpoint writes finished (0.00 s wait)
+wrote output/n3dv_live-track-N25000-r0.5-warmgrid-it100-prof100/curves/training_curves.png, final_per_clip.png, summary.csv
+[06:05:16] done output/n3dv_live-track-N25000-r0.5-warmgrid-it100-prof100 (clips 1-4)

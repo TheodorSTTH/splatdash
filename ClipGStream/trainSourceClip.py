@@ -47,6 +47,7 @@ from tqdm import tqdm
 from utils.image_utils import psnr
 from utils.grad_utils import sanitize_grads_
 from utils.res_schedule import from_env as res_schedule_from_env, downscaled_view
+from utils import static_cache as STATIC_CACHE
 from argparse import ArgumentParser, Namespace
 from arguments import ModelParams, PipelineParams, OptimizationParams,ModelHiddenParams
 import matplotlib.pyplot as plt
@@ -232,7 +233,9 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
 
     viewpoint_stack = None
     ema_loss_for_log = 0.0
-    progress_bar = tqdm(range(first_iter, train_iter), desc="Training progress")
+    # CLIPGS_STREAM_LEAN: no progress bar / per-10-iteration TensorBoard loss (both cost CPU time and a host sync)
+    _QUIET = os.environ.get('CLIPGS_STREAM_LEAN', '0') == '1'
+    progress_bar = tqdm(range(first_iter, train_iter), desc="Training progress", disable=_QUIET)
     first_iter += 1
     
     bg_color = [1, 1, 1] if dataset.white_background else [0, 0, 0]
@@ -346,9 +349,14 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
             _res_s = res_sched.scale(iteration) if res_sched is not None else 1
             l1_w = gpu_views.weight(view_idx, _res_s) if gpu_views is not None else None
             tm = gpu_views.tile_mask(view_idx, _res_s, iteration) if gpu_views is not None else None
+            _bg = background
+            if STATIC_CACHE.enabled() and STATIC_CACHE.active(gaussians, cur_clip):
+                # CLIPGS_STATIC (utils/static_cache.py): render the dynamic anchors over the cached static layer
+                voxel_visible_mask, _bg = STATIC_CACHE.train_view(gaussians, gpu_views, view_idx, _res_s, viewpoint_cam,
+                                                                  voxel_visible_mask, pipe, background)
             # TODO: 这里应该还要根据当前的gop去筛选出点云 时间窗口 分层结构就不需要了
             with (_raster_tile_mask(tm[0]) if tm is not None else contextlib.nullcontext()):
-              render_pkg = render( viewpoint_cam, gaussians, pipe, background, iteration=iteration, stage=stage, visible_mask=voxel_visible_mask, retain_grad=retain_grad, clip_id=cur_clip, primitive_type=opt.primitive_type)
+              render_pkg = render( viewpoint_cam, gaussians, pipe, _bg, iteration=iteration, stage=stage, visible_mask=voxel_visible_mask, retain_grad=retain_grad, clip_id=cur_clip, primitive_type=opt.primitive_type)
             image, depth_map, viewspace_point_tensor, visibility_filter, offset_selection_mask, scaling, opacity, neural_points = \
                     render_pkg["render"], render_pkg["depth_map"], render_pkg["viewspace_points"], render_pkg["visibility_filter"], render_pkg["selection_mask"], \
                         render_pkg["scaling"], render_pkg["neural_opacity"], render_pkg["neural_points"]
@@ -436,11 +444,12 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
                 # kept on the GPU and read back only every 10 iterations (loss.item() every iteration forced a sync)
                 ema_loss_for_log = 0.4 * loss.detach() + 0.6 * ema_loss_for_log
                 total_point = gaussians.get_anchor.shape[0]  
-                if iteration % 10 == 0 :  
+                if iteration % (50 if _QUIET else 10) == 0 :  
                     ema_val = float(ema_loss_for_log)
                     if math.isnan(ema_val):   # the EMA turns NaN if any loss since the last check was NaN
                         print("loss is nan,end training, reexecv program now.")
                         return
+                if iteration % 10 == 0 and not _QUIET:
                     writer.add_scalar("Loss", loss.item(), iteration)  # add scale
                     progress_bar.set_postfix({"Loss": f"{ema_val:.{7}f}" ,  
                                                 "psnr": f"{psnr_:.{2}f}" ,  
