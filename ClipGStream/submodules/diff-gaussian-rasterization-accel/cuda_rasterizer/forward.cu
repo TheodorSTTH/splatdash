@@ -181,7 +181,8 @@ __global__ void preprocessCUDA(int P, int D, int M,
 	uint32_t* tiles_touched,
 	bool prefiltered,
 	bool antialiasing,
-	const uint8_t* __restrict__ tile_mask)
+	const uint8_t* __restrict__ tile_mask,
+	const float snug_beta)
 {
 	auto idx = cg::this_grid().thread_rank();
 	if (idx >= P)
@@ -276,7 +277,7 @@ __global__ void preprocessCUDA(int P, int D, int M,
 	// reaches (exact, so the key buffer needs no padding). radii stays the original value, so visibility
 	// (radii > 0) and everything using it is unchanged. duplicateWithKeys repeats exactly this test.
 	const float4 co = conic_opacity[idx];
-	const SnugGauss sg = snugPrepare(co);
+	const SnugGauss sg = snugPrepare(co, snug_beta);
 	snugRect(point_image, sg, rect_min, rect_max, grid);
 	uint32_t touched = 0;
 	for (unsigned int y = rect_min.y; y < rect_max.y; y++)
@@ -541,6 +542,7 @@ void FORWARD::preprocess(int P, int D, int M,
 		tiles_touched,
 		prefiltered,
 		antialiasing,
-		tile_mask
+		tile_mask,
+		snugBeta()
 		);
 }

@@ -456,6 +456,26 @@ class SourceClipGaussianModel:
 
     def update_learning_rate(self, iteration):
         ''' Learning rate scheduling per step '''
+        self._update_learning_rate(iteration)
+        # CLIPGS_LR_DECAY=f (default off): the configured schedules span position_lr_max_steps (30k / 200k steps), so
+        # in a 300-iteration source clip nothing decays. Instead decay the two parameter sets a clip trains, the hash
+        # grid (from hash_init_lr) and the anchor features (from feature_lr), geometrically to f x their start value
+        # over CLIPGS_LR_ITERS (default 300) iterations.
+        f = float(os.environ.get('CLIPGS_LR_DECAY', '0'))
+        if f > 0:
+            if not hasattr(self, '_lr0'):
+                self._lr0 = dict(hash=self.dy_scheduler_args(0),
+                                 feat=[g['lr'] for g in self.optimizer.param_groups if g['name'] == 'anchor_feat'][0])
+            t = min(max(iteration, 0) / float(os.environ.get('CLIPGS_LR_ITERS', '300')), 1.0)
+            k = f ** t
+            if self.dy_optimizer is not None:
+                for g in self.dy_optimizer.param_groups:
+                    g['lr'] = self._lr0['hash'] * k
+            for g in self.optimizer.param_groups:
+                if g['name'] == 'anchor_feat':
+                    g['lr'] = self._lr0['feat'] * k
+
+    def _update_learning_rate(self, iteration):
         for param_group in self.optimizer.param_groups:            
             if param_group["name"] == "offset":
                 lr = self.offset_scheduler_args(iteration) 

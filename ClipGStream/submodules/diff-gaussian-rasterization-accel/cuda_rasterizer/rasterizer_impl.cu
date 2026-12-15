@@ -128,7 +128,8 @@ __global__ void duplicateWithKeys(
 	int* radii,
 	dim3 grid,
 	int2* rects,
-	const uint8_t* __restrict__ tile_mask)
+	const uint8_t* __restrict__ tile_mask,
+	const float snug_beta)
 {
 	auto idx = cg::this_grid().thread_rank();
 	if (idx >= P)
@@ -151,7 +152,7 @@ __global__ void duplicateWithKeys(
 		// upstream per-tile test, whose count did not match tiles_touched (it padded the unused keys instead).
 		const float2 xy = points_xy[idx];
 		const float4 co = conic_opacity[idx];
-		const SnugGauss sg = snugPrepare(co);
+		const SnugGauss sg = snugPrepare(co, snug_beta);
 		snugRect(xy, sg, rect_min, rect_max, grid);
 
 		// For each tile that the bounding rect overlaps, emit a 
@@ -438,7 +439,8 @@ std::tuple<int,int> CudaRasterizer::Rasterizer::forward(
 		radii,
 		tile_grid,
 		nullptr,
-		tile_mask)
+		tile_mask,
+		snugBeta())
 	CHECK_CUDA(, debug)
 
 	int bit = getHigherMsb(tile_grid.x * tile_grid.y);

@@ -33,6 +33,7 @@ import lpips
 from random import randint
 from utils.loss_utils import l1_loss, ssim, LikelihoodLoss, factor_loss, train_ssim, train_ssim_weighted
 import contextlib
+L2_W = float(os.environ.get('CLIPGS_L2', '0'))
 if os.environ.get('CLIPGS_TILE_MASK', '0') == '1':
     from diff_gaussian_rasterization_accel import tile_mask as _raster_tile_mask
 from utils.motion_map import weighted_l1
@@ -390,6 +391,8 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
                     cv2.imwrite(f'{args.model_path}/debug/{cur_clip}/{iteration}.jpg', display_image)
 
             loss = (1.0 - opt.lambda_dssim) * Ll1 + opt.lambda_dssim * ssim_loss  + 0.01 * scaling_reg 
+            if L2_W > 0:                         # CLIPGS_L2=w: extra w * MSE (SAD-GS uses an L2 term for faster convergence)
+                loss = loss + L2_W * (image - gt_image).pow(2).mean()
 
             # 这个也得改改， 这里有一个 bug 
             if stage == "fine" and hyper.time_smoothness_weight != 0 and not opt.hash :  

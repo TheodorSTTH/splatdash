@@ -14,6 +14,7 @@
 
 #include "config.h"
 #include "stdio.h"
+#include <cstdlib>
 
 #define BLOCK_SIZE (BLOCK_X * BLOCK_Y)
 #define NUM_WARPS (BLOCK_SIZE/32)
@@ -87,6 +88,23 @@ __forceinline__ __device__ void getRect(const float2 p, int2 ext_rect, uint2& re
 // arithmetic uses explicit round-to-nearest intrinsics, so the compiler cannot contract operations
 // differently in the two kernels and both make identical decisions, as the buffer offsets require.
 // ---------------------------------------------------------------------------------------------------------
+// Compact box (FastGS, Ren et al. 2025): CLIPGS_CB_BETA = beta < 1 scales the threshold t = 2 ln(255 opacity) of the
+// tile test to beta * t, so the (Gaussian, tile) pairs whose pixels all have alpha < (255 o)^(1-beta) / 255 are dropped.
+// beta = 1 (default) is the exact SnugBox above. The forward and backward use the same tile lists, so gradients stay
+// those of the rendered image; that image just loses each splat's faintest rim (where a kept tile is not reached).
+// Read once per process on the host and passed to preprocessCUDA and duplicateWithKeys, which must agree.
+static inline float snugBeta()
+{
+	static float beta = -1.0f;
+	if (beta < 0.0f)
+	{
+		const char* e = getenv("CLIPGS_CB_BETA");
+		beta = e ? (float)atof(e) : 1.0f;
+		if (!(beta > 0.0f && beta <= 1.0f)) beta = 1.0f;
+	}
+	return beta;
+}
+
 struct SnugGauss
 {
 	int mode;      // 0: drop every tile (no pixel can reach 1/255), 1: SnugBox + AccuTile, 2: keep original tiles
@@ -94,7 +112,7 @@ struct SnugGauss
 	float ex, ey;  // SnugBox half-extents in pixels
 };
 
-__forceinline__ __device__ SnugGauss snugPrepare(const float4 co)
+__forceinline__ __device__ SnugGauss snugPrepare(const float4 co, const float beta = 1.0f)
 {
 	SnugGauss s = { 2, 0.0f, 0.0f, 0.0f };
 	const double a = co.x, b = co.y, c = co.z, o = co.w;
@@ -111,7 +129,7 @@ __forceinline__ __device__ SnugGauss snugPrepare(const float4 co)
 	const double e = __dmul_rn(1e-6, __ddiv_rn(__dmul_rn(2.0, tr), lmin));
 	if (!(e < 0.25))
 		return s;                                        // too ill-conditioned: keep the original tiles
-	const double t = __dmul_rn(2.0, log(__dmul_rn(255.0, o)));
+	const double t = __dmul_rn(__dmul_rn(2.0, (double)beta), log(__dmul_rn(255.0, o)));
 	const double teff = __dadd_rn(__dmul_rn(t, __ddiv_rn(__dadd_rn(1.0, e), __dsub_rn(1.0, e))), 1e-4);
 	if (!(teff > 0.0))
 	{
