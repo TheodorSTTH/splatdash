@@ -31,7 +31,10 @@ import torchvision.transforms.functional as tf
 # from lpipsPyTorch import lpips
 import lpips
 from random import randint
-from utils.loss_utils import l1_loss, ssim, LikelihoodLoss, factor_loss, train_ssim
+from utils.loss_utils import l1_loss, ssim, LikelihoodLoss, factor_loss, train_ssim, train_ssim_weighted
+import contextlib
+if os.environ.get('CLIPGS_TILE_MASK', '0') == '1':
+    from diff_gaussian_rasterization_accel import tile_mask as _raster_tile_mask
 from utils.motion_map import weighted_l1
 from gaussian_renderer import prefilter_voxel, render , network_gui
 import sys
@@ -336,8 +339,13 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
             voxel_visible_mask = prefilter_voxel(viewpoint_cam, gaussians, pipe, background, clip_id=cur_clip)  # 判断是否可见 
             retain_grad = (iteration < opt.update_until and iteration >= 0)
 
+            # CLIPGS_TILE_MASK (utils/gpu_views.py): render only the moving tiles plus a random share of the static ones
+            _res_s = res_sched.scale(iteration) if res_sched is not None else 1
+            l1_w = gpu_views.weight(view_idx, _res_s) if gpu_views is not None else None
+            tm = gpu_views.tile_mask(view_idx, _res_s, iteration) if gpu_views is not None else None
             # TODO: 这里应该还要根据当前的gop去筛选出点云 时间窗口 分层结构就不需要了
-            render_pkg = render( viewpoint_cam, gaussians, pipe, background, iteration=iteration, stage=stage, visible_mask=voxel_visible_mask, retain_grad=retain_grad, clip_id=cur_clip, primitive_type=opt.primitive_type)
+            with (_raster_tile_mask(tm[0]) if tm is not None else contextlib.nullcontext()):
+              render_pkg = render( viewpoint_cam, gaussians, pipe, background, iteration=iteration, stage=stage, visible_mask=voxel_visible_mask, retain_grad=retain_grad, clip_id=cur_clip, primitive_type=opt.primitive_type)
             image, depth_map, viewspace_point_tensor, visibility_filter, offset_selection_mask, scaling, opacity, neural_points = \
                     render_pkg["render"], render_pkg["depth_map"], render_pkg["viewspace_points"], render_pkg["visibility_filter"], render_pkg["selection_mask"], \
                         render_pkg["scaling"], render_pkg["neural_opacity"], render_pkg["neural_points"]
@@ -352,13 +360,17 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
                 gaussians._carry_acc += torch.zeros_like(gaussians._carry_acc).masked_scatter_(voxel_visible_mask, _s)
             gt_image = viewpoint_cam.original_image.cuda()
             # TODO: 支持可视化图片（这里可视化了图片 然后再空训练几轮（从0开始）看看是不是从0开始训了相当于）
-            l1_w = gpu_views.weight(view_idx, res_sched.scale(iteration) if res_sched is not None else 1) if gpu_views is not None else None
-            if l1_w is not None:                # CLIPGS_MOTION_ALPHA (utils/motion_map.py): motion-weighted L1, mean weight 1
+            if tm is not None:                  # unbiased: tile weights 1 (moving), 1/share (sampled static), 0 (skipped)
+                Ll1 = ((image - gt_image).abs() * (l1_w * tm[1])).mean() / l1_w.mean()
+                _pix = tm[1] > 0
+                ssim_loss = 1.0 - train_ssim_weighted(torch.where(_pix, image, gt_image), gt_image, tm[1])
+            elif l1_w is not None:                # CLIPGS_MOTION_ALPHA (utils/motion_map.py): motion-weighted L1, mean weight 1
                 Ll1 = weighted_l1(image, gt_image, l1_w, normalise=gpu_views.fast_motion)
             else:
                 Ll1 = l1_loss(image, gt_image)   
 
-            ssim_loss = (1.0 - train_ssim(image, gt_image))   # CLIPGS_SSIM=fused: fused-ssim kernel (utils/loss_utils.py)
+            if tm is None:
+                ssim_loss = (1.0 - train_ssim(image, gt_image))   # CLIPGS_SSIM=fused: fused-ssim kernel (utils/loss_utils.py)
 
             if render_pkg.get("gs_mask") is not None:   # CLIPGS_FAST_NGS: mean over the selected children, as before
                 m = render_pkg["gs_mask"].float()
@@ -468,6 +480,9 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
                     gaussians.optimizer.zero_grad(set_to_none = True)
 
         phase('iterations')
+        if gpu_views is not None and getattr(gpu_views, 'tile_stats', None) is not None:
+            _ts = gpu_views.tile_stats.tolist(); gpu_views.tile_stats = None
+            print(f'[tile-mask] clip {cur_clip}: {_ts[2]:.0f} masked renders, moving tiles {_ts[0]/_ts[2]:.1%}, rendered tiles {_ts[1]/_ts[2]:.1%}')
         global_iteration = (cur_clip + 1) * per_clip_iter # 20000 40000
         logger.info("\n[ITER {}] Saving Gaussians".format(global_iteration))
         

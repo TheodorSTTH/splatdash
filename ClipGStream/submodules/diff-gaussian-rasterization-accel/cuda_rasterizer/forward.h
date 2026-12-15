@@ -48,7 +48,8 @@ namespace FORWARD
 		const dim3 grid,
 		uint32_t* tiles_touched,
 		bool prefiltered,
-		bool antialiasing);
+		bool antialiasing,
+		const uint8_t* tile_mask = nullptr);   // tile mask (CLIPGS_TILE_MASK): tiles whose byte is 0 get no Gaussians, so they are never sorted, blended or back-propagated
 
 	// Main rasterization method.
 	void render(

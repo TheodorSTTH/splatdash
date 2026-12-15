@@ -71,7 +71,8 @@ RasterizeGaussiansCUDA(
 	const torch::Tensor& campos,
 	const bool prefiltered,
 	const bool antialiasing,
-	const bool debug)
+	const bool debug,
+	const torch::Tensor& tile_mask)   // uint8 [tiles_y, tiles_x], or empty: every tile
 {
   if (means3D.ndimension() != 2 || means3D.size(1) != 3) {
     AT_ERROR("means3D must have dimensions (num_points, 3)");
@@ -99,6 +100,13 @@ RasterizeGaussiansCUDA(
   std::function<char*(size_t)> imgFunc = resizeFunctional(imgBuffer);
   std::function<char*(size_t)> sampleFunc = resizeFunctional(sampleBuffer);
   
+  const uint8_t* tile_mask_ptr = nullptr;
+  if (tile_mask.numel() > 0) {
+    const int64_t tx = (W + BLOCK_X - 1) / BLOCK_X, ty = (H + BLOCK_Y - 1) / BLOCK_Y;
+    TORCH_CHECK(tile_mask.is_cuda() && tile_mask.scalar_type() == torch::kUInt8 && tile_mask.is_contiguous()
+                && tile_mask.numel() == tx * ty, "tile_mask: contiguous uint8 CUDA tensor with one byte per 16x16 tile");
+    tile_mask_ptr = tile_mask.data_ptr<uint8_t>();
+  }
   int rendered = 0;
   int num_buckets = 0;
   if(P != 0)
@@ -136,7 +144,8 @@ RasterizeGaussiansCUDA(
 		out_invdepth.contiguous().data<float>(),
 		antialiasing,
 		radii.contiguous().data<int>(),
-		debug);
+		debug,
+		tile_mask_ptr);
 		
 		rendered = std::get<0>(tup);
 		num_buckets = std::get<1>(tup);

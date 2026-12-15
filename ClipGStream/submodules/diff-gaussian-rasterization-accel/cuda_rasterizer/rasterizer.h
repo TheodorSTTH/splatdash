@@ -54,7 +54,8 @@ namespace CudaRasterizer
 			float* depth,
 			bool antialiasing,
 			int* radii = nullptr,
-			bool debug = false);
+			bool debug = false,
+			const uint8_t* tile_mask = nullptr);   // tile mask (CLIPGS_TILE_MASK): tiles whose byte is 0 get no Gaussians, so they are never sorted, blended or back-propagated
 
 		static void backward(
 			const int P, int D, int M, int R, int B,

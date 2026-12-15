@@ -127,7 +127,8 @@ __global__ void duplicateWithKeys(
 	uint32_t* gaussian_values_unsorted,
 	int* radii,
 	dim3 grid,
-	int2* rects)
+	int2* rects,
+	const uint8_t* __restrict__ tile_mask)
 {
 	auto idx = cg::this_grid().thread_rank();
 	if (idx >= P)
@@ -162,7 +163,7 @@ __global__ void duplicateWithKeys(
 		{
 			for (int x = rect_min.x; x < rect_max.x; x++)
 			{
-				if (!snugTileHit(xy, co, sg, x, y))
+				if ((tile_mask != nullptr && !tile_mask[y * grid.x + x]) || !snugTileHit(xy, co, sg, x, y))
 					continue;
 				uint64_t key = y * grid.x + x;
 				key <<= 32;
@@ -353,7 +354,8 @@ std::tuple<int,int> CudaRasterizer::Rasterizer::forward(
 	float* invdepth,
 	bool antialiasing,
 	int* radii,
-	bool debug)
+	bool debug,
+	const uint8_t* tile_mask)
 {
 	const float focal_y = height / (2.0f * tan_fovy);
 	const float focal_x = width / (2.0f * tan_fovx);
@@ -407,7 +409,8 @@ std::tuple<int,int> CudaRasterizer::Rasterizer::forward(
 		tile_grid,
 		geomState.tiles_touched,
 		prefiltered,
-		antialiasing
+		antialiasing,
+		tile_mask
 	), debug)
 
 	// Compute prefix sum over full list of touched tile counts by Gaussians
@@ -434,7 +437,8 @@ std::tuple<int,int> CudaRasterizer::Rasterizer::forward(
 		binningState.point_list_unsorted,
 		radii,
 		tile_grid,
-		nullptr)
+		nullptr,
+		tile_mask)
 	CHECK_CUDA(, debug)
 
 	int bit = getHigherMsb(tile_grid.x * tile_grid.y);

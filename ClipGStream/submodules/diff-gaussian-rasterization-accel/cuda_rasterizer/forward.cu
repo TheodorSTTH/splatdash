@@ -180,7 +180,8 @@ __global__ void preprocessCUDA(int P, int D, int M,
 	const dim3 grid,
 	uint32_t* tiles_touched,
 	bool prefiltered,
-	bool antialiasing)
+	bool antialiasing,
+	const uint8_t* __restrict__ tile_mask)
 {
 	auto idx = cg::this_grid().thread_rank();
 	if (idx >= P)
@@ -280,7 +281,7 @@ __global__ void preprocessCUDA(int P, int D, int M,
 	uint32_t touched = 0;
 	for (unsigned int y = rect_min.y; y < rect_max.y; y++)
 		for (unsigned int x = rect_min.x; x < rect_max.x; x++)
-			touched += snugTileHit(point_image, co, sg, x, y) ? 1 : 0;
+			touched += ((tile_mask == nullptr || tile_mask[y * grid.x + x]) && snugTileHit(point_image, co, sg, x, y)) ? 1 : 0;
 	tiles_touched[idx] = touched;
 }
 
@@ -435,7 +436,10 @@ renderCUDA(
 	}
 
 	// max reduce the last contributor
-    typedef cub::BlockReduce<uint32_t, BLOCK_SIZE> BlockReduce;
+    // the block is 2-D (BLOCK_X x BLOCK_Y): cub must be given both dimensions, or it ranks threads by threadIdx.x
+    // alone, the 16 rows share reduction slots, and the per-tile maximum (which the per-Gaussian backward uses to
+    // skip buckets) can come out too small, silently dropping the gradients of a tile's last buckets
+    typedef cub::BlockReduce<uint32_t, BLOCK_X, cub::BLOCK_REDUCE_WARP_REDUCTIONS, BLOCK_Y> BlockReduce;
     __shared__ typename BlockReduce::TempStorage temp_storage;
     last_contributor = BlockReduce(temp_storage).Reduce(last_contributor, MaxU32());   // cub::Max was removed in CUDA 13 CCCL
 	if (block.thread_rank() == 0) {
@@ -506,7 +510,8 @@ void FORWARD::preprocess(int P, int D, int M,
 	const dim3 grid,
 	uint32_t* tiles_touched,
 	bool prefiltered,
-	bool antialiasing)
+	bool antialiasing,
+	const uint8_t* tile_mask)
 {
 	preprocessCUDA<NUM_CHANNELS_3DGS> << <(P + 255) / 256, 256 >> > (
 		P, D, M,
@@ -535,6 +540,7 @@ void FORWARD::preprocess(int P, int D, int M,
 		grid,
 		tiles_touched,
 		prefiltered,
-		antialiasing
+		antialiasing,
+		tile_mask
 		);
 }

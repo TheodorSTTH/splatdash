@@ -128,6 +128,13 @@ if _SSIM_MODE == 'fused':
     from fused_ssim import fused_ssim as _fused_ssim
 
 
+def train_ssim_weighted(img1, img2, w):
+    """mean(ssim_map * w) of a [3,H,W] render vs its ground truth, w [1,H,W] (CLIPGS_TILE_MASK pixel weights)."""
+    from fused_ssim import FusedSSIMMap
+    m = FusedSSIMMap.apply(0.01 ** 2, 0.03 ** 2, img1.unsqueeze(0).contiguous(), img2.unsqueeze(0), "same", True, 2)
+    return (m[0] * w).mean()
+
+
 def train_ssim(img1, img2):
     """Mean SSIM of a [3,H,W] render vs its ground truth, for the training loss."""
     if _SSIM_MODE == 'fused':

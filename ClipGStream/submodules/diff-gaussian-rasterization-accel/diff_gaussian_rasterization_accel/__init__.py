@@ -14,6 +14,27 @@ import torch.nn as nn
 import torch
 from . import _C
 
+_NO_MASK = torch.empty(0, dtype=torch.uint8)
+_TILE_MASK = [None]
+
+
+class tile_mask:
+    """with tile_mask(m): forward renders inside the block use m (uint8 CUDA [tiles_y, tiles_x], 16x16 tiles; None =
+    every tile): tiles whose byte is 0 get no Gaussians (not sorted, blended or back-propagated; they show the
+    background). The backward pass reuses the forward's tile lists, so only the forward needs to be inside."""
+
+    def __init__(self, mask):
+        self.mask = mask
+
+    def __enter__(self):
+        self.prev, _TILE_MASK[0] = _TILE_MASK[0], self.mask
+        return self
+
+    def __exit__(self, *exc):
+        _TILE_MASK[0] = self.prev
+        return False
+
+
 def cpu_deep_copy_tuple(input_tuple):
     copied_tensors = [item.cpu().clone() if isinstance(item, torch.Tensor) else item for item in input_tuple]
     return tuple(copied_tensors)
@@ -82,7 +103,8 @@ class _RasterizeGaussians(torch.autograd.Function):
             raster_settings.campos,
             raster_settings.prefiltered,
             raster_settings.antialiasing,
-            raster_settings.debug
+            raster_settings.debug,
+            _TILE_MASK[0] if _TILE_MASK[0] is not None else _NO_MASK,
         )
 
         # Invoke C++/CUDA rasterizer
