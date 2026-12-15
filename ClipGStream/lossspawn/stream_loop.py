@@ -17,6 +17,9 @@ import argparse, gc, json, logging, os, runpy, shlex, sys, time
 
 import torch
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from utils import phase_timer  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPAWN = os.path.join(REPO, 'lossspawn', 'spawn.py')
 TRAIN = os.path.join(REPO, 'trainSourceClip.py')
@@ -68,12 +71,14 @@ def run(script, argv, log_path):
 
 
 for k in range(a.first, a.last + 1):
+    phase_timer.reset()
     t0 = time.perf_counter()
     print(f'[{time.strftime("%H:%M:%S", time.gmtime())}] spawn clip {k}', flush=True)
     run(SPAWN, COMMON + ['--ply_path', a.ply_dir, '--clip', str(k)] + shlex.split(a.spawn)
         + ['--out_ply', os.path.join(a.ply_dir, f'{a.clip_size * k // 10}.ply'), '--log_dir', os.path.join(a.model, 'spawn')],
         os.path.join(a.model, f'spawn_clip{k}.log'))
     torch.cuda.synchronize(); t1 = time.perf_counter()
+    phase_timer.mark('spawn')
     print(f'[{time.strftime("%H:%M:%S", time.gmtime())}] source clip {k}', flush=True)
     run(TRAIN, COMMON + ['--ply_path', a.ply_dir, '--frames_start_end', str(a.clip_size * k), str(a.clip_size * (k + 1))],
         os.path.join(a.model, f'train_clip{k}.log'))
@@ -86,7 +91,15 @@ for k in range(a.first, a.last + 1):
         st.update(clip=None, train_f=None, test_f=None, t_last=None, frame=None, views=None, last_eval=None)
     gc.collect(); torch.cuda.empty_cache()
     t3 = time.perf_counter()
+    phase_timer.mark('cleanup')
     rec = dict(clip=k, spawn_s=round(t1 - t0, 3), train_script_s=round(t2 - t1, 3), cleanup_s=round(t3 - t2, 3),
-               total_s=round(t3 - t0, 3), mem_after_cleanup_mb=round(torch.cuda.memory_allocated() / 2**20, 1))
+               total_s=round(t3 - t0, 3), mem_after_cleanup_mb=round(torch.cuda.memory_allocated() / 2**20, 1),
+               phases_s=phase_timer.phases())
     json.dump(rec, open(os.path.join(a.model, 'stream', f'clip{k:02d}.json'), 'w'), indent=1)
     print('[stream]', rec, flush=True)
+
+# CLIPGS_ASYNC_SAVE: the last clips' checkpoint files may still be being written in the background
+from utils import async_save  # noqa: E402
+t = time.perf_counter()
+async_save.wait()
+print(f'[stream] background checkpoint writes finished ({time.perf_counter() - t:.2f} s wait)', flush=True)

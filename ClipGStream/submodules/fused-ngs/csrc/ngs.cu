@@ -90,7 +90,43 @@ std::vector<torch::Tensor> backward(torch::Tensor gs, torch::Tensor cov, torch::
     return {danchor, dgs, dcov, doff};
 }
 
+// utils/gpu_views.py (CLIPGS_GPU_IMAGES + CLIPGS_MOTION_ALPHA): one pass over a uint8 training image gives the float
+// ground truth (x * float(1/255): what torch computes for .float().div_(255), bit-identical) and the unblurred motion difference to the
+// camera's uint8 clip median, mean over RGB of |x - median| / 255 (integer sum, one division).
+__global__ void view_motion_kernel(int64_t HW, const uint8_t* __restrict__ img, const uint8_t* __restrict__ med,
+                                   float* __restrict__ out, float* __restrict__ d)
+{
+    for (int64_t i = blockIdx.x * (int64_t)blockDim.x + threadIdx.x; i < HW; i += (int64_t)gridDim.x * blockDim.x) {
+        int s = 0;
+        #pragma unroll
+        for (int c = 0; c < 3; c++) {
+            const int a = img[c * HW + i];
+            out[c * HW + i] = __fmul_rn((float)a, __fdiv_rn(1.f, 255.f));
+            if (med) s += abs(a - (int)med[c * HW + i]);
+        }
+        if (med) d[i] = __fdiv_rn((float)s, 765.f);
+    }
+}
+
+std::vector<torch::Tensor> view_motion(torch::Tensor img, torch::Tensor med)
+{
+    TORCH_CHECK(img.is_cuda() && img.is_contiguous() && img.scalar_type() == torch::kUInt8 && img.dim() == 3 && img.size(0) == 3, "img: [3,H,W] uint8");
+    const bool has_med = med.numel() > 0;
+    if (has_med)
+        TORCH_CHECK(med.is_contiguous() && med.scalar_type() == torch::kUInt8 && med.sizes() == img.sizes(), "median: like img");
+    const int64_t HW = img.size(1) * img.size(2);
+    auto out = torch::empty(img.sizes(), img.options().dtype(torch::kFloat32));
+    auto d = has_med ? torch::empty({1, img.size(1), img.size(2)}, out.options()) : torch::empty({0}, out.options());
+    const int threads = 256;
+    const int blocks = (int)std::min<int64_t>((HW + threads - 1) / threads, 65535LL * 4);
+    if (HW > 0)
+        view_motion_kernel<<<blocks, threads, 0, c10::cuda::getCurrentCUDAStream()>>>(HW, img.data_ptr<uint8_t>(),
+            has_med ? med.data_ptr<uint8_t>() : nullptr, out.data_ptr<float>(), has_med ? d.data_ptr<float>() : nullptr);
+    return {out, d};
+}
+
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
     m.def("forward", &forward);
     m.def("backward", &backward);
+    m.def("view_motion", &view_motion);
 }

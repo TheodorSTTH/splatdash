@@ -47,6 +47,7 @@ from arguments import ModelParams, PipelineParams, OptimizationParams, ModelHidd
 from scene import ReferenceClipScene, ReferenceClipGaussianModel, SourceClipScene, SourceClipGaussianModel  # noqa: E402
 from scene.dataset_readers import sceneLoadTypeCallbacks  # noqa: E402
 from scene.spacetime_dataset import FourDGSdataset  # noqa: E402
+from utils import stream_cache  # noqa: E402
 from gaussian_renderer import prefilter_voxel, generate_full_neural_gaussians  # noqa: E402
 # Rasterizer: 'snug' (default) = SnugBox + AccuTile tile binning (submodules/diff-gaussian-rasterization-snug):
 # identical images and gradients, fewer Gaussian-tile pairs. CLIPGS_RASTERIZER=orig selects the original.
@@ -140,6 +141,14 @@ if prev == 0:
     ReferenceClipScene(dataset, pc, frames_start_end=[0, CS], load_iteration=it, shuffle=False)
     n_ref = pc.get_anchor.shape[0]
     ref_anchor = pc.get_anchor
+elif stream_cache.get_model(prev, dataset.model_path) is not None:
+    # CLIPGS_KEEP_MODEL (stream_loop): clip k-1 as trained, still in GPU memory; the same model the branch below
+    # reads back from its saved files
+    pc = stream_cache.get_model(prev, dataset.model_path)
+    ref = pc.referenceClipGaussianModel
+    n_ref = ref.get_anchor.shape[0]
+    ref_anchor = ref.get_anchor
+    log['model_source'] = 'kept in memory'
 else:
     ref = ReferenceClipGaussianModel(hyper, opt, dataset.feat_dim, dataset.n_offsets, dataset.voxel_size, dataset.update_depth,
                                      dataset.update_init_factor, dataset.update_hierachy_factor, dataset.use_feat_bank,
@@ -166,9 +175,17 @@ link = os.path.join(cam_dir, f'{(k * CS) // 10}.ply')
 if not os.path.exists(link):
     os.symlink(os.path.join(dataset.model_path if os.path.isabs(dataset.model_path) else os.path.join(REPO, dataset.model_path),
                             'history', 'point', '0.ply'), link)
-info = sceneLoadTypeCallbacks['Colmap'](dataset.source_path, dataset.images, dataset.eval, dataset.lod, [k * CS, (k + 1) * CS],
-                                        downsample=dataset.downsample, llffhold=dataset.llffhold, ply_path=os.path.abspath(cam_dir))
+_read_cams = lambda: sceneLoadTypeCallbacks['Colmap'](dataset.source_path, dataset.images, dataset.eval, dataset.lod, [k * CS, (k + 1) * CS],
+                                                    downsample=dataset.downsample, llffhold=dataset.llffhold, ply_path=os.path.abspath(cam_dir))
+if args.method == 'track' and stream_cache.enabled():
+    # track spawning uses only camera poses and intrinsics (static cameras: the same for every clip), read once
+    info = stream_cache.cameras((os.path.abspath(dataset.source_path), dataset.downsample, dataset.llffhold, CS), _read_cams)
+else:
+    info = _read_cams()
 cams = FourDGSdataset(info.train_cameras, dataset, 'colmap')
+# reseed: the model above was built (random init, then loaded) or taken from memory; the draws below must not
+# depend on which
+torch.manual_seed(args.seed); np.random.seed(args.seed)
 n_views = len(cams) // CS
 t = tick('load_models_and_cameras', t)
 

@@ -1,0 +1,16 @@
+#!/bin/bash
+# Live-mode timing: the prefetch pipeline (logs/prefetch_queue.sh) without any evaluation (EVAL_EVERY=0) or rendering,
+# clips 1..LAST. usage: TAG=<name> [DS=gz|n3dv] [LAST=4] bash logs/live_bench.sh   -> per-clip phases in <run>/stream/clipKK.json
+cd /data/gs/splatdash/ClipGStream
+export CLIPGS_RASTERIZER=accel CLIPGS_SSIM=fused CLIPGS_ADAM=sparse CLIPGS_RES=fixed:4@0,2@100,1@200 EVAL_EVERY=0
+export CLIPGS_GPU_IMAGES=1 CLIPGS_FAST_NGS=1 CURVES_ASYNC=1 CLIPGS_MOTION_ALPHA=30 CLIPGS_CARRY_SCORE=1 CLIPGS_PREFETCH=1
+# the realtime switches (off = the previous pipeline): fused hash-grid step, fused motion weight, model kept in memory, background saves
+export CLIPGS_HASH_ADAM=${HASH_ADAM:-1} CLIPGS_FAST_MOTION=${FAST_MOTION:-1} CLIPGS_KEEP_MODEL=${KEEP_MODEL:-1} CLIPGS_ASYNC_SAVE=${ASYNC_SAVE:-1}
+export METHOD=track N=30000 R=0.5 WARMGRID=1 IT=300 PRUNE_TARGET=50000 PRUNE_FROM=0 PRUNE_AT=100 LAST=${LAST:-4} STREAM=1 RENDER=${RENDER:-0} EXTRA="--floor 0.1"
+if [ "${DS:-gz}" = gz ]; then
+  ENVFILE=$PWD/data/gz_env.sh DSARGS="--project_total_frames 250 --llffhold 10 --ratio 6" PREFIX=gz_live BASE=output/gz_ref-fast \
+    REFPLY=$PWD/data/vru_gz_densecmp/fast/plys/0.ply CFGFILE=lossspawn/configs/gz_300it.py bash lossspawn/run_exp2.sh
+else
+  PREFIX=n3dv_live BASE=output/n3dv_ref-fast REFPLY=$PWD/data/n3dv_densecmp/fast/plys/0.ply CFGFILE=lossspawn/configs/sear_steak_300it.py \
+    bash lossspawn/run_exp2.sh
+fi

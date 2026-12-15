@@ -117,6 +117,7 @@ class GPUViews:
         cam.original_image = None
         t2 = time.perf_counter()
         self.alpha = float(os.environ.get('CLIPGS_MOTION_ALPHA', '0'))
+        self.fast_motion = FAST_MOTION
         self.median = None
         if self.alpha > 0:
             self._motion_medians()
@@ -144,7 +145,14 @@ class GPUViews:
             for s in self.scales:
                 self.median[s].append(torch.stack([self.u8[s][i] for i in idx]).median(dim=0).values)
         s = max(self.scales)
-        dm = torch.stack([self._d(i, s).mean() for i in self.full]).mean().item()
+        if FAST_MOTION:   # the same log statistic from the fused difference and the separable blur
+            from fused_ngs import _C
+            from utils.motion_map import box_blur_separable, blur_radius
+            r = blur_radius(self.u8[s][next(iter(self.full))].shape[-1])
+            dm = torch.stack([box_blur_separable(_C.view_motion(self.u8[s][i], self.median[s][self.group[i]])[1][None], r).mean()
+                              for i in self.full]).mean().item()
+        else:
+            dm = torch.stack([self._d(i, s).mean() for i in self.full]).mean().item()
         fpc = [len(v) for v in groups.values()]
         self.motion_desc = f'{len(groups)} cameras, {min(fpc)}-{max(fpc)} frames each for the median, mean d {dm:.4f}'
 
@@ -159,14 +167,42 @@ class GPUViews:
 
     def view(self, i, s):
         v = self.views[s][i]
-        v.original_image = self.u8[s][i].float().div_(255)
+        if FAST_MOTION:
+            # fused_ngs view_motion: the float image (bit-identical to the line below) and the unblurred motion
+            # difference in one pass over the uint8 data; weight(i, s) blurs the difference if asked
+            from fused_ngs import _C
+            med = self.median[s][self.group[i]] if self.median is not None else _EMPTY_U8()
+            v.original_image, d = _C.view_motion(self.u8[s][i], med)
+            self._d_last = (i, s, d if d.numel() else None)
+        else:
+            v.original_image = self.u8[s][i].float().div_(255)
         return v
 
     def weight(self, i, s):
+        """The motion weight map of view i at scale s. CLIPGS_FAST_MOTION: the raw 1 + a d (the loss normalises it,
+        weighted_l1(..., normalise=True)), from view()'s fused difference and a separable blur."""
         if self.median is None:
             return None
         from utils.motion_map import loss_weights
+        if FAST_MOTION:
+            from utils.motion_map import box_blur_separable, blur_radius
+            last = getattr(self, '_d_last', None)
+            if last is None or last[:2] != (i, s) or last[2] is None:
+                self.view(i, s)
+                last = self._d_last
+            d = last[2]
+            return box_blur_separable(d[None], blur_radius(d.shape[-1]))[0].mul_(self.alpha).add_(1)
         return loss_weights(self._d(i, s)[None], self.alpha)[0]
+
+
+FAST_MOTION = os.environ.get('CLIPGS_FAST_MOTION', '0') == '1'
+_EMPTY = {}
+
+
+def _EMPTY_U8():
+    if 'u8' not in _EMPTY:
+        _EMPTY['u8'] = torch.empty(0, dtype=torch.uint8, device='cuda')
+    return _EMPTY['u8']
 
 
 def _quantize(img):

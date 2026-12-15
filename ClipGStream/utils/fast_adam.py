@@ -10,6 +10,7 @@
          parameters never move. The motion-grid optimizer uses fused Adam.
 """
 import math
+import os
 
 import torch
 
@@ -56,7 +57,9 @@ class MaskedAdam(torch.optim.Adam):
 
 
 def _rebuild(opt, cls, **extra):
-    groups = [{k: v for k, v in g.items()} for g in opt.param_groups]
+    # drop the per-group implementation flags torch stores in every group (fused=None, foreach=None): they would
+    # override the constructor's fused=True and silently leave the step on the slower for-each path
+    groups = [{k: v for k, v in g.items() if k not in ('fused', 'foreach')} for g in opt.param_groups]
     d = opt.defaults
     return cls(groups, lr=d['lr'], betas=d['betas'], eps=d['eps'], **extra)
 
@@ -66,7 +69,13 @@ def convert_optimizers(gaussians, mode):
     if mode == 'torch':
         return
     assert all(len(o.state) == 0 for o in (gaussians.optimizer, gaussians.dy_optimizer)), 'convert before any step'
-    gaussians.dy_optimizer = _rebuild(gaussians.dy_optimizer, torch.optim.Adam, fused=True)
+    if os.environ.get('CLIPGS_HASH_ADAM', '0') == '1':
+        # utils/hash_adam.py: the hash grid trains from a persistent fp16 copy; unscale + sanitise + Adam + copy
+        # refresh in one kernel (bit-identical to the stock steps). Installed after any warm-grid load.
+        from utils.hash_adam import install, HashAdam
+        gaussians.dy_optimizer = _rebuild(gaussians.dy_optimizer, HashAdam, mirrors=install(gaussians.dynamic_module))
+    else:
+        gaussians.dy_optimizer = _rebuild(gaussians.dy_optimizer, torch.optim.Adam, fused=True)
     if mode == 'fused':
         gaussians.optimizer = _rebuild(gaussians.optimizer, torch.optim.Adam, fused=True)
     elif mode == 'sparse':

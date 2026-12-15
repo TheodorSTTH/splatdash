@@ -97,7 +97,12 @@ def setup_with_warm_grid(self, *a, **k):
     out = orig_setup(self, *a, **k)
     clip = self.clip_id
     path = os.path.join(arg('-m'), 'history', f'FDHash_{clip - 1}.pth')
-    sd = torch.load(path, map_location='cuda')
+    from utils import stream_cache
+    kept = stream_cache.get_model(clip - 1, arg('-m'))
+    if kept is not None:              # CLIPGS_KEEP_MODEL: the previous clip's trained grid, still in GPU memory
+        sd, path = kept.dynamic_module.state_dict(), f'clip {clip - 1} kept in memory (= {path})'
+    else:
+        sd = torch.load(path, map_location='cuda')
     with torch.no_grad():
         self.dynamic_module.load_state_dict(sd)          # in place: dy_optimizer keeps pointing at the same tensors
     print(f'[warm-grid] clip {clip}: motion grid initialised from {path}')

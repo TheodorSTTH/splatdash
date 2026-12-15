@@ -50,8 +50,14 @@ from PIL import Image
 #
 from utils.visualize_utils import tensor2image
 import cv2
+from utils.phase_timer import mark as phase
 # torch.set_num_threads(32)
-lpips_fn = lpips.LPIPS(net='vgg').to('cuda')
+_LPIPS = []
+def lpips_fn(a, b):   # loaded on first use (only evaluate() uses it): saves reloading VGG for every clip
+    if not _LPIPS:
+        _LPIPS.append(lpips.LPIPS(net='vgg').to('cuda'))
+    return _LPIPS[0](a, b)
+phase('imports')
 
 import math
 
@@ -174,15 +180,18 @@ def training(dataset, hyper, opt, pipe, frames_start_end, testing_iterations, sa
     ref_gaussians = ReferenceClipGaussianModel(hyper, opt, dataset.feat_dim, dataset.n_offsets, dataset.voxel_size, dataset.update_depth, dataset.update_init_factor, dataset.update_hierachy_factor, dataset.use_feat_bank, 
                             dataset.appearance_dim, dataset.ratio, dataset.add_opacity_dist, dataset.add_cov_dist, dataset.add_color_dist, loaded_for_source=True, model_path=dataset.model_path)
 
+    phase('args')
     clip_id = frames_start_end[0] // opt.clip_size
 
     gaussians = SourceClipGaussianModel(ref_gaussians, hyper, opt, dataset.feat_dim, 10, dataset.voxel_size, dataset.update_depth, dataset.update_init_factor, dataset.update_hierachy_factor, dataset.use_feat_bank, 
                               dataset.appearance_dim, dataset.ratio, dataset.add_opacity_dist, dataset.add_cov_dist, dataset.add_color_dist, frames_start_end=frames_start_end, clip_id=clip_id, model_path=dataset.model_path)
     
+    phase('models')
     dataset.model_path = args.model_path
     timer = Timer()
     # 这里就可以控制恢复训练 直接传入load_iteration就可以
     scene = SourceClipScene(dataset, gaussians, frames_start_end, load_iteration=load_iteration)
+    phase('scene')
     timer.start()
 
     scene_reconstruction(dataset, hyper, opt, pipe, testing_iterations, saving_iterations,
@@ -200,6 +209,7 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
     first_iter = 0
 
     gaussians.training_setup(opt,stage)
+    phase('training_setup')
 
     writer_path = os.path.join(scene.model_path, 'writer')
     os.makedirs(writer_path,exist_ok=True)
@@ -299,6 +309,7 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
                                                             downsample=ds.downsample, llffhold=ds.llffhold, ply_path=d)
                     return FourDGSdataset(info.train_cameras, ds, 'colmap')
                 start_prefetch(_k1, _next_clip_dataset, per_clip_iter)
+        phase('views')
         for iteration in range(0, per_clip_iter):
             iter_start.record()
             if gpu_views is not None:
@@ -343,7 +354,7 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
             # TODO: 支持可视化图片（这里可视化了图片 然后再空训练几轮（从0开始）看看是不是从0开始训了相当于）
             l1_w = gpu_views.weight(view_idx, res_sched.scale(iteration) if res_sched is not None else 1) if gpu_views is not None else None
             if l1_w is not None:                # CLIPGS_MOTION_ALPHA (utils/motion_map.py): motion-weighted L1, mean weight 1
-                Ll1 = weighted_l1(image, gt_image, l1_w)
+                Ll1 = weighted_l1(image, gt_image, l1_w, normalise=gpu_views.fast_motion)
             else:
                 Ll1 = l1_loss(image, gt_image)   
 
@@ -456,10 +467,15 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
                     gaussians.dy_optimizer.zero_grad(set_to_none = True)
                     gaussians.optimizer.zero_grad(set_to_none = True)
 
+        phase('iterations')
         global_iteration = (cur_clip + 1) * per_clip_iter # 20000 40000
         logger.info("\n[ITER {}] Saving Gaussians".format(global_iteration))
         
         scene.save(global_iteration)
+        from utils import stream_cache
+        if stream_cache.enabled():   # CLIPGS_KEEP_MODEL: clip k+1's spawn and warm grid take this model from memory
+            stream_cache.put_model(cur_clip, args.model_path, gaussians)
+        phase('save')
 
 
     writer.close()

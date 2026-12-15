@@ -29,6 +29,14 @@ def motion_d(img, med):
     return F.avg_pool2d(d, 2 * r + 1, stride=1, padding=r, count_include_pad=False)
 
 
+def box_blur_separable(d, r):
+    """The same box average as motion_d's avg_pool2d (count_include_pad=False: the window is a rectangle clipped to
+    the image, so its mean factorises into a row mean of column means), as two 1-D passes: 2(2r+1) reads per pixel
+    instead of (2r+1)^2. Equal up to float rounding."""
+    d = F.avg_pool2d(d, (1, 2 * r + 1), stride=1, padding=(0, r), count_include_pad=False)
+    return F.avg_pool2d(d, (2 * r + 1, 1), stride=1, padding=(r, 0), count_include_pad=False)
+
+
 def motion_magnitude(imgs):
     """imgs [T,3,H,W] in [0,1], one camera, one clip -> d [T,1,H,W]."""
     return motion_d(imgs, imgs.median(dim=0, keepdim=True).values)
@@ -46,5 +54,7 @@ def camera_key(cam):
     return tuple(round(float(x), 4) for x in c)
 
 
-def weighted_l1(image, gt, w):
-    return ((image - gt).abs() * w).mean()
+def weighted_l1(image, gt, w, normalise=False):
+    """mean(|image - gt| * w); normalise=True divides by mean(w) (CLIPGS_FAST_MOTION passes the raw 1 + a d)."""
+    l = ((image - gt).abs() * w).mean()
+    return l / w.mean() if normalise else l

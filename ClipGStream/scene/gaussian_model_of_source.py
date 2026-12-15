@@ -552,9 +552,9 @@ class SourceClipGaussianModel:
         # TODO：
         attributes = np.concatenate((anchor, normals, offset, anchor_feat, opacities, scale, rotation, dynamic_mask), axis=1)
         
-        elements = np.empty(anchor.shape[0], dtype=dtype_full)
-
-        elements[:] = list(map(tuple, attributes))
+        # all fields are f4: view the [N, F] float32 rows as records (the same bytes as the former
+        # elements[:] = list(map(tuple, attributes)), without a Python tuple per anchor)
+        elements = np.ascontiguousarray(attributes, dtype=np.float32).view(dtype_full).reshape(-1)
         el = PlyElement.describe(elements, 'vertex')
         
         history_path = os.path.join(self.model_path, 'history', 'point')
@@ -1168,7 +1168,11 @@ class SourceClipGaussianModel:
             os.makedirs(history_path, exist_ok=True)
 
             if self.hash:
-                torch.save(self.dynamic_module.state_dict(), os.path.join(history_path, f"FDHash_{clip_id}.pth") )
+                from utils import async_save
+                if async_save.enabled():   # CLIPGS_ASYNC_SAVE: written while the next clip trains
+                    async_save.save_tensors(self.dynamic_module.state_dict(), os.path.join(history_path, f"FDHash_{clip_id}.pth"))
+                else:
+                    torch.save(self.dynamic_module.state_dict(), os.path.join(history_path, f"FDHash_{clip_id}.pth") )
             else:
                 torch.save(self.dynamic_module.state_dict(),os.path.join(history_path, f"Planes_{clip_id}.pth"))
 
