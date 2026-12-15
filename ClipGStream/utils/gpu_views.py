@@ -25,6 +25,30 @@ def _to_gpu_matrices(cam):
             setattr(cam, name, t.cuda())
 
 
+def _shallow_copy(obj):
+    """copy.copy for the camera objects (nn.Modules: copy.copy goes through __reduce_ex__, ~0.1 ms each): the same
+    shallow copy (a new instance sharing every attribute value) via the instance dict."""
+    new = object.__new__(type(obj))
+    new.__dict__.update(obj.__dict__)
+    return new
+
+
+def _to_gpu_matrices_batched(cams):
+    """_to_gpu_matrices for many cameras: per matrix name, ONE stacked host->GPU copy (rows are contiguous views)."""
+    for name in ('world_view_transform', 'full_proj_transform', 'projection_matrix', 'camera_center'):
+        ts = [getattr(c, name, None) for c in cams]
+        if not ts or not all(torch.is_tensor(t) and t.device.type == 'cpu' for t in ts) or \
+                any(t.shape != ts[0].shape or t.dtype != ts[0].dtype for t in ts):
+            for c in cams:
+                t = getattr(c, name, None)
+                if torch.is_tensor(t):
+                    setattr(c, name, t.cuda())
+            continue
+        g = torch.stack(ts).cuda()
+        for j, c in enumerate(cams):
+            setattr(c, name, g[j])
+
+
 def view_order(n, iterations, clip):
     """The views a clip's training draws, in order: shuffled epochs without replacement, from a generator seeded by
     the clip index (independent of the global torch RNG, so it can be drawn before the clip starts, see prefetch)."""
@@ -96,6 +120,14 @@ def start_prefetch(clip, make_dataset, iterations, workers=None):
             need = sorted(set(view_order(len(ds), iterations, clip)))
             if LOAD_SCALE > 1:
                 rec['data'], rec['shm'] = _decode_scaled(ds, need, LOAD_SCALE)
+                if BATCH_UPLOAD:    # and the host->GPU copy too, on a side stream (GPUViews only downsamples)
+                    flat = _flat_block(rec['data'], need, rec['shm'])
+                    if flat is not None:
+                        side = torch.cuda.Stream()
+                        with torch.cuda.stream(side):
+                            rec['gpu_flat'] = flat.cuda()
+                            ev = torch.cuda.Event(); ev.record(side)
+                        rec['gpu_event'] = ev
             else:
                 rec['data'] = _decode(ds, need, workers, pin=os.environ.get('CLIPGS_PREFETCH_PIN', '1') == '1')
         except Exception as e:      # the clip then decodes its own images
@@ -105,6 +137,23 @@ def start_prefetch(clip, make_dataset, iterations, workers=None):
     rec['thread'] = th
     _PREFETCH[int(clip)] = rec
     th.start()
+
+
+BATCH_UPLOAD = os.environ.get('CLIPGS_BATCH_UPLOAD', '0') == '1'
+
+
+def _flat_block(data, need, shm):
+    """The decoded images of `need` as ONE uint8 CPU tensor over the shared-memory block, if they lie back to back
+    there in that order with one size (load_scaled's layout); else None."""
+    if shm is None or not need:
+        return None
+    imgs = [data[i][1] for i in need]
+    size = imgs[0].numel()
+    base = torch.frombuffer(shm.buf, dtype=torch.uint8)
+    if any(t.shape != imgs[0].shape for t in imgs) or any(t.data_ptr() != base.data_ptr() + j * size
+                                                            for j, t in enumerate(imgs)):
+        return None
+    return base[:len(need) * size]
 
 
 class GPUViews:
@@ -141,10 +190,23 @@ class GPUViews:
                 data = _decode(dataset, need, workers, pin=False)
         t1 = time.perf_counter()
         self.full, self.views, self.u8 = {}, {s: {} for s in self.scales}, {s: {} for s in self.scales}
+        if BATCH_UPLOAD:
+            _to_gpu_matrices_batched([data[i][0] for i in need])
+        batch = self._batched_upload(data, need, shm, (pf or {}).get('gpu_flat') if src.startswith('prefetched') else None,
+                                     (pf or {}).get('gpu_event')) if B > 1 else None
         for i in need:
             cam, u8 = data.pop(i)
-            _to_gpu_matrices(cam)
-            if B > 1:                      # decoded at 1/B: the 1/B view keeps the decoded pixels exactly
+            if not BATCH_UPLOAD:
+                _to_gpu_matrices(cam)
+            if batch is not None:          # BATCH_UPLOAD: one copy + batched downsampling, done above
+                for s in self.scales:
+                    v = _shallow_copy(cam)
+                    self.u8[s][i] = batch[s][i]
+                    v.image_height, v.image_width = self.u8[s][i].shape[1:]
+                    v.res_scale = s
+                    v.original_image = None
+                    self.views[s][i] = v
+            elif B > 1:                    # decoded at 1/B: the 1/B view keeps the decoded pixels exactly
                 u8g = u8.cuda().permute(2, 0, 1).contiguous()   # decoded HWC
                 img = u8g.float().div_(255)
                 W, H = cam.image_width, cam.image_height
@@ -168,10 +230,10 @@ class GPUViews:
                 self.u8[s][i] = _quantize(v.original_image)
                 v.original_image = None
                 self.views[s][i] = v
-            meta = copy.copy(cam)          # full-resolution camera: sizes and matrices (prune weights read its size)
+            meta = _shallow_copy(cam) if BATCH_UPLOAD else copy.copy(cam)   # full-resolution camera: sizes and matrices
             meta.original_image = None
             self.full[i] = meta
-            del img
+            img = None
         cam.original_image = None
         if shm is not None:
             torch.cuda.synchronize()
@@ -195,6 +257,40 @@ class GPUViews:
                      f'decode {t1 - t_wait:.2f} s, upload + downsample {t2 - t1:.2f} s, total {time.perf_counter() - t0:.2f} s')
         if self.median is not None:
             self.desc += f'; motion-weighted L1, alpha {self.alpha:g} ({self.motion_desc})'
+
+    def _batched_upload(self, data, need, shm, gpu_flat=None, gpu_event=None):
+        """CLIPGS_BATCH_UPLOAD=1: the decoded 1/B images lie back to back in one shared-memory block (job order =
+        `need`): upload it with ONE copy and downsample the other scales in batches of 64 (the same per-image
+        bilinear antialiased interpolation and quantisation as the per-view path, so identical pixels).
+        -> {scale: {index: uint8 [3, h, w] CUDA tensor}}, or None when the layout does not allow it."""
+        if not BATCH_UPLOAD or shm is None or not need:
+            return None
+        flat = _flat_block(data, need, shm)
+        if flat is None:
+            return None
+        if gpu_flat is not None:           # uploaded by the prefetch thread on a side stream
+            torch.cuda.current_stream().wait_event(gpu_event)
+            gpu_flat.record_stream(torch.cuda.current_stream())
+            flat = gpu_flat
+        h, w, _ = data[need[0]][1].shape
+        big = flat.cuda().view(len(need), h, w, 3).permute(0, 3, 1, 2).contiguous()
+        cam0 = data[need[0]][0]
+        W, H = cam0.image_width, cam0.image_height
+        if any((data[i][0].image_width, data[i][0].image_height) != (W, H) for i in need):
+            return None
+        out = {}
+        for s in self.scales:
+            if s == LOAD_SCALE:
+                out[s] = {i: big[j] for j, i in enumerate(need)}
+                continue
+            out[s] = {}
+            for c in range(0, len(need), 64):
+                small = torch.nn.functional.interpolate(big[c:c + 64].float().div_(255), size=(H // s, W // s),
+                                                        mode='bilinear', antialias=True)
+                q = _quantize(small)
+                for j in range(q.shape[0]):
+                    out[s][need[c + j]] = q[j]
+        return out
 
     def _motion_medians(self):
         """utils/motion_map.py: the per-pixel median of every camera's loaded frames of this clip, at every scale

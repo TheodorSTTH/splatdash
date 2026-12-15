@@ -13,6 +13,7 @@ refresh of the fp16 copy in one kernel, with the arithmetic of the stock path (s
 Smaller parameters of the same optimizer (mlp_mask) take a normal fused Adam step and are sanitised as before.
 The master fp32 vector stays the module's parameter, so state_dict / saving / loading are unchanged.
 """
+import os
 import types
 
 import torch
@@ -22,6 +23,8 @@ from fused_ngs import _adam
 
 MIN_NUMEL = 1_000_000          # only the hash-grid modules; the small tcnn MLPs keep the stock path
 GRAD_LO, GRAD_HI = -1000.0, 1000.0   # utils/grad_utils.sanitize_grads_ bounds
+STATS = os.environ.get('CLIPGS_HASH_STATS', '0') == '1'
+LAZY = os.environ.get('CLIPGS_HASH_LAZY', '0') == '1'   # sparse step: skip entries whose gradient is exactly 0 (csrc/hash_adam.cu)
 
 
 class _HalfParamsFn(torch.autograd.Function):
@@ -95,9 +98,15 @@ class HashAdam(torch.optim.Adam):
                     st['exp_avg'] = torch.zeros_like(p, memory_format=torch.preserve_format)
                     st['exp_avg_sq'] = torch.zeros_like(p, memory_format=torch.preserve_format)
                 st['step'] += 1
+                if STATS and int(st['step']) in (20, 60, 120, 200, 280):   # CLIPGS_HASH_STATS=1: gradient sparsity
+                    nz = (mod._p16.grad != 0)
+                    n = nz.numel() // 32 * 32
+                    print(f"[hash-stats] step {int(st['step'])} n={nz.numel()} nonzero {nz.float().mean().item():.4f} "
+                          f"8-chunks {nz[:n].view(-1, 8).any(1).float().mean().item():.4f} "
+                          f"32-groups {nz[:n].view(-1, 32).any(1).float().mean().item():.4f}", flush=True)
                 _adam.hash_adam_step(p, mod._p16, mod._p16.grad.contiguous(), st['exp_avg'], st['exp_avg_sq'],
                                      float(group['lr']), float(b1), float(b2), float(group['eps']), float(st['step']),
-                                     float(mod.loss_scale), GRAD_LO, GRAD_HI)
+                                     float(mod.loss_scale), GRAD_LO, GRAD_HI, LAZY)
 
     def zero_grad(self, set_to_none=True):
         super().zero_grad(set_to_none=set_to_none)

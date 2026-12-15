@@ -14,6 +14,21 @@ import os
 
 import torch
 
+# CLIPGS_ADAMWGS=1: AdamW-GS (Ding et al., "A Step to Decouple Optimization in 3DGS", ICLR 2026, arXiv 2601.16736) on
+# top of the masked (sparse) Adam, which already is its first part (invisible rows keep their moments):
+#   RSR  Re-State Regularization: every CLIPGS_RSR_EVERY steps, a random CLIPGS_RSR_FRAC of the rows get their moments
+#        rescaled, m *= 0.2, v *= 0.04 (alpha2 = alpha1^2, the paper's defaults)
+#   DAR  Decoupled Attribute Regularization on the anchor scales (log-scale s, activation exp): visible rows also step
+#        by -lr * min(lambda * exp(s) / (sqrt(v_hat) + eps), C), outside the moments (lambda CLIPGS_DAR_SCALE, C
+#        CLIPGS_DAR_CLIP). The paper's opacity DAR has no counterpart: the anchors' opacity is not trained here.
+ADAMWGS = os.environ.get('CLIPGS_ADAMWGS', '0') == '1'
+RSR_EVERY = int(os.environ.get('CLIPGS_RSR_EVERY', '100'))
+RSR_FRAC = float(os.environ.get('CLIPGS_RSR_FRAC', '0.1'))
+RSR_A1 = float(os.environ.get('CLIPGS_RSR_A1', '0.2'))
+DAR_SCALE = float(os.environ.get('CLIPGS_DAR_SCALE', '1e-5'))
+DEBUG = os.environ.get('CLIPGS_ADAMWGS_DEBUG', '0') == '1'
+DAR_CLIP = float(os.environ.get('CLIPGS_DAR_CLIP', '10'))
+
 
 class MaskedAdam(torch.optim.Adam):
     """torch.optim.Adam whose step() updates only the rows (dim 0) where `row_mask` is True.
@@ -51,9 +66,36 @@ class MaskedAdam(torch.optim.Adam):
                 k = float(st['step'])
                 self._kernel(p.data, p.grad.contiguous(), st['exp_avg'], st['exp_avg_sq'], mask, float(lr), b1, b2,
                              eps, 1.0 - b1 ** k, math.sqrt(1.0 - b2 ** k))
+                if ADAMWGS:
+                    self._adamw_gs(group, p, st, mask, lr, eps, math.sqrt(1.0 - b2 ** k), int(k))
         if dense:
             raise RuntimeError(f'MaskedAdam: {len(dense)} parameters do not match the row mask')
         return None
+
+
+def _adamw_gs(self, group, p, st, mask, lr, eps, bc2_sqrt, k):
+    """AdamW-GS parts 2 and 3 (see ADAMWGS above), without host syncs (dense masked arithmetic over the rows)."""
+    if DAR_SCALE > 0 and group.get('name') == 'scaling':
+        denom = st['exp_avg_sq'].sqrt() / bc2_sqrt + eps
+        reg = (DAR_SCALE * p.data.exp() / denom).clamp_(max=DAR_CLIP)
+        p.data.sub_(lr * reg * mask.view(-1, *([1] * (p.dim() - 1))))
+        if DEBUG and k in (20, 60, 150, 250):
+            vis = mask.bool()
+            adam = (st['exp_avg'] / (1 - group['betas'][0] ** k)) / denom
+            print(f"[adamw-gs] step {k} scaling rows {int(vis.sum())}/{mask.shape[0]} DAR reg mean {reg[vis].mean().item():.4g} "
+                  f"p95 {reg[vis].flatten().quantile(.95).item():.4g} clipped {(reg[vis] >= DAR_CLIP).float().mean().item():.4f} "
+                  f"|adam dir| mean {adam[vis].abs().mean().item():.4g} exp(s) mean {p.data[vis].exp().mean().item():.4g}", flush=True)
+    if RSR_EVERY > 0 and k % RSR_EVERY == 0 and RSR_FRAC > 0:
+        if self._rsr_step != k:                      # one row sample per step, shared by all groups
+            self._rsr_step = k
+            self._rsr_sel = torch.rand(mask.shape[0], device=p.device) < RSR_FRAC
+        sel = self._rsr_sel.view(-1, *([1] * (p.dim() - 1)))
+        st['exp_avg'].mul_(torch.where(sel, RSR_A1, 1.0))
+        st['exp_avg_sq'].mul_(torch.where(sel, RSR_A1 * RSR_A1, 1.0))
+
+
+MaskedAdam._adamw_gs = _adamw_gs
+MaskedAdam._rsr_step = -1
 
 
 def _rebuild(opt, cls, **extra):

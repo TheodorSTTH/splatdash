@@ -59,6 +59,70 @@ def _mlp_precision():
     return contextlib.nullcontext()
 
 
+# CLIPGS_FUSED_DEC=1: the four decoder MLPs (fixed during source clips: no optimizer steps them) as ONE first-layer
+# GEMM over the shared input with the bias and ReLU fused (addmm + relu), then the four second layers as ONE GEMM with a
+# block-diagonal weight (exact zeros off the blocks). The weights are cast once (bf16 under CLIPGS_MLP_PREC=bf16) and carry no
+# gradient, so the backward pass computes only the input gradient: no weight-gradient GEMMs, bias-gradient
+# reductions, weight-cast backward or .grad accumulation for weights nobody reads.
+FUSED_DEC = os.environ.get('CLIPGS_FUSED_DEC', '0') == '1'
+_DEC_CACHE = {}
+
+
+def _layers(mlp):
+    lin = [m for m in mlp.children() if isinstance(m, torch.nn.Linear)] if not isinstance(mlp, torch.jit.ScriptModule) else None
+    if lin is None:   # TorchScript Sequential: children are script modules; read the parameters by name
+        ps = dict(mlp.named_parameters())
+        return (ps['0.weight'], ps['0.bias']), (ps['2.weight'], ps['2.bias'])
+    assert len(lin) == 2, mlp
+    return (lin[0].weight, lin[0].bias), (lin[1].weight, lin[1].bias)
+
+
+def _fused_decoder(pc):
+    mlps = (pc.get_opacity_mlp, pc.get_color_mlp, pc.get_cov_mlp, pc.get_offset_mlp)
+    layers = [_layers(m) for m in mlps]
+    key = tuple((id(w1), w1._version, w2._version) for (w1, _), (w2, _) in layers)
+    dec = _DEC_CACHE.get('dec')
+    if dec is None or dec['key'] != key:
+        dt = torch.bfloat16 if MLP_PREC == 'bf16' else torch.float32
+        with torch.no_grad():
+            w1 = torch.cat([l[0][0] for l in layers]).to(dt).t().contiguous()      # [in, H]
+            b1 = torch.cat([l[0][1] for l in layers]).to(dt)
+            hs = [l[0][0].shape[0] for l in layers]
+            outs = [l[1][0].shape[0] for l in layers]
+            w2 = torch.zeros(sum(hs), sum(outs), device=w1.device, dtype=dt)         # block diagonal [H, O]
+            r = c = 0
+            for l, h, o in zip(layers, hs, outs):
+                w2[r:r + h, c:c + o] = l[1][0].t().to(dt)
+                r += h; c += o
+            b2 = torch.cat([l[1][1] for l in layers]).to(dt)
+        dec = dict(key=key, dt=dt, w1=w1, b1=b1, w2=w2, b2=b2, outs=outs)
+        _DEC_CACHE['dec'] = dec
+    return dec
+
+
+class _FrozenDecoder(torch.autograd.Function):
+    """y = relu(x W1 + b1) W2 + b2 with fixed weights: the backward pass is the input gradient only."""
+
+    @staticmethod
+    def forward(ctx, x, w1, b1, w2, b2):
+        h = torch._addmm_activation(b1, x, w1)       # cuBLASLt GEMM with the bias + ReLU epilogue
+        ctx.save_for_backward(h, w1, w2)
+        return torch.addmm(b2, h, w2)
+
+    @staticmethod
+    def backward(ctx, gy):
+        h, w1, w2 = ctx.saved_tensors
+        gh = torch.ops.aten.threshold_backward(gy.to(h.dtype) @ w2.t(), h, 0)
+        return gh @ w1.t(), None, None, None, None
+
+
+def _decode_fused(pc, feat):
+    d = _fused_decoder(pc)
+    x = feat.to(d['dt'])
+    o, c, v, f = _FrozenDecoder.apply(x, d['w1'], d['b1'], d['w2'], d['b2']).split(d['outs'], dim=1)
+    return torch.sigmoid(o).float(), torch.sigmoid(c).float(), v.float(), f.float()
+
+
 def generate_neural_gaussians_fast(viewpoint_camera, pc, visible_mask):
     """-> xyz, color, opacity, scaling, rot (all N_vis * n_offsets rows), neural_opacity [N_vis*K, 1], mask [N_vis*K]."""
     K = pc.n_offsets
@@ -70,7 +134,11 @@ def generate_neural_gaussians_fast(viewpoint_camera, pc, visible_mask):
     t = float(t.item() if torch.is_tensor(t) else t)
     dy_feat, _ = hash_field_nosync(pc.dynamic_module, anchor, t)
     feat = torch.cat([sta_feat, dy_feat], dim=-1) if pc.opt.open_feat_cat else sta_feat + dy_feat
-    with _mlp_precision():
+    if FUSED_DEC:
+        neural_opacity, color, cov, off = _decode_fused(pc, feat)
+        neural_opacity, color = neural_opacity.reshape(-1, 1), color.reshape(-1, 3)
+    else:
+      with _mlp_precision():
         neural_opacity = pc.get_opacity_mlp(feat).float().reshape(-1, 1)
         color = pc.get_color_mlp(feat).float().reshape(-1, 3)
         cov = pc.get_cov_mlp(feat).float()

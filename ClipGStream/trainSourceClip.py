@@ -181,6 +181,7 @@ def save_run_codes(save_folder):
 def training(dataset, hyper, opt, pipe, frames_start_end, testing_iterations, saving_iterations, checkpoint_iterations, checkpoint, debug_from, expname,args, load_iteration=None):
     # first_iter = 0
     tb_writer = prepare_output_and_logger(expname)
+    phase('logger')
     ref_gaussians = ReferenceClipGaussianModel(hyper, opt, dataset.feat_dim, dataset.n_offsets, dataset.voxel_size, dataset.update_depth, dataset.update_init_factor, dataset.update_hierachy_factor, dataset.use_feat_bank, 
                             dataset.appearance_dim, dataset.ratio, dataset.add_opacity_dist, dataset.add_cov_dist, dataset.add_color_dist, loaded_for_source=True, model_path=dataset.model_path)
 
@@ -293,6 +294,7 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
         if GPU_IMAGES:
             from utils.gpu_views import GPUViews, schedule_scales
             gpu_views = GPUViews(viewpoint_stack, schedule_scales(res_sched, per_clip_iter), cur_clip, per_clip_iter)
+            phase('gpu_views')
             print(f'[gpu-images] clip {cur_clip}: {gpu_views.desc}')
             _last = int(os.environ.get('CLIPGS_STREAM_LAST', '-1'))
             if os.environ.get('CLIPGS_PREFETCH', '0') == '1' and cur_clip + 1 <= _last:
@@ -806,14 +808,18 @@ if __name__ == "__main__":
     args = parser.parse_args(sys.argv[1:])
     args.save_iterations.append(args.iterations)
 
-    save_launcher_shell_path(args.model_path)
-    save_run_codes(args.model_path)
+    if not (os.environ.get('CLIPGS_STREAM_LEAN', '0') == '1' and os.environ.get('_CLIPGS_CODE_SAVED') == args.model_path):
+        save_launcher_shell_path(args.model_path)
+        save_run_codes(args.model_path)
+        os.environ['_CLIPGS_CODE_SAVED'] = args.model_path   # stream_loop: the same code for every clip
+    phase('codesave')
 
     if args.configs:
         import mmcv
         from utils.general_utils import merge_hparams
         config = mmcv.Config.fromfile(args.configs)
         args = merge_hparams(args, config)
+    phase('config')
     # enable logging
     
     model_path = args.model_path

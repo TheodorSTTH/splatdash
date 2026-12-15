@@ -70,7 +70,15 @@ def run(script, argv, log_path):
                     root.removeHandler(h); h.close()
 
 
+# CLIPGS_STREAM_LEAN=1: cheaper per-clip set-up / tear-down (gc.freeze after clip 1, no empty_cache, the code copy
+# trainSourceClip.save_run_codes makes is done for the first clip only)
+LEAN = os.environ.get('CLIPGS_STREAM_LEAN', '0') == '1'
+PROF = os.environ.get('CLIPGS_STREAM_PROF')   # debug: cProfile of clips 2.. (everything after the first clip) -> this path
+_prof = None
 for k in range(a.first, a.last + 1):
+    if PROF and k == a.first + 1:
+        import cProfile
+        _prof = cProfile.Profile(); _prof.enable()
     phase_timer.reset()
     t0 = time.perf_counter()
     print(f'[{time.strftime("%H:%M:%S", time.gmtime())}] spawn clip {k}', flush=True)
@@ -89,15 +97,22 @@ for k in range(a.first, a.last + 1):
             if st.get(key):
                 st[key][0].close()
         st.update(clip=None, train_f=None, test_f=None, t_last=None, frame=None, views=None, last_eval=None)
-    gc.collect(); torch.cuda.empty_cache()
+    gc.collect()
+    if LEAN and k == a.first:
+        gc.freeze()          # survivors of clip 1 (imports, torch, cached modules) are never scanned again
+    phase_timer.mark('gc')
+    if not LEAN:             # LEAN: keep the allocator's cached blocks for the next clip (same sizes every clip)
+        torch.cuda.empty_cache()
     t3 = time.perf_counter()
-    phase_timer.mark('cleanup')
+    phase_timer.mark('empty_cache')
     rec = dict(clip=k, spawn_s=round(t1 - t0, 3), train_script_s=round(t2 - t1, 3), cleanup_s=round(t3 - t2, 3),
                total_s=round(t3 - t0, 3), mem_after_cleanup_mb=round(torch.cuda.memory_allocated() / 2**20, 1),
                phases_s=phase_timer.phases())
     json.dump(rec, open(os.path.join(a.model, 'stream', f'clip{k:02d}.json'), 'w'), indent=1)
     print('[stream]', rec, flush=True)
 
+if _prof is not None:
+    _prof.disable(); _prof.dump_stats(PROF)
 # CLIPGS_ASYNC_SAVE: the last clips' checkpoint files may still be being written in the background
 from utils import async_save  # noqa: E402
 t = time.perf_counter()
