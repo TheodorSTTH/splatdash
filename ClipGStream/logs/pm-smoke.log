@@ -1,0 +1,9 @@
+[02:41:46] spawn clip 1
+[02:41:47] source clip 1
+[stream] {'clip': 1, 'spawn_s': 0.8, 'train_script_s': 5.225, 'cleanup_s': 0.279, 'total_s': 6.303, 'mem_after_cleanup_mb': 660.3, 'phases_s': {'spawn': 0.8, 'imports': 0.338, 'args': 0.119, 'models': 0.0, 'scene': 0.124, 'training_setup': 0.075, 'views': 0.745, 'iterations': 3.808, 'save': 0.015, 'cleanup': 0.279}}
+[02:41:52] spawn clip 2
+[02:41:52] source clip 2
+[stream] {'clip': 2, 'spawn_s': 0.073, 'train_script_s': 3.981, 'cleanup_s': 0.29, 'total_s': 4.343, 'mem_after_cleanup_mb': 661.9, 'phases_s': {'spawn': 0.073, 'imports': 0.005, 'args': 0.09, 'models': 0.0, 'scene': 0.123, 'training_setup': 0.005, 'views': 0.163, 'iterations': 3.584, 'save': 0.011, 'cleanup': 0.29}}
+[stream] background checkpoint writes finished (0.00 s wait)
+wrote output/gz_live-track-N30000-r0.5-warmgrid-it300-pm-smoke/curves/training_curves.png, final_per_clip.png, summary.csv
+[02:41:58] done output/gz_live-track-N30000-r0.5-warmgrid-it300-pm-smoke (clips 1-2)

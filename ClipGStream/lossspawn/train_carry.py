@@ -150,8 +150,34 @@ def lr_with_prune(self, iteration, *a, **k):
 
 
 PRUNE_TARGET = int(float(os.environ.get('PRUNE_TARGET', '0')))   # total anchors (reference + residual) to keep
-PRUNE_FROM = int(os.environ.get('PRUNE_FROM', '100'))             # first training iteration whose render is scored
+PRUNE_FROM = int(os.environ.get('PRUNE_FROM', '100'))
+# PRUNE_MOTION=g (default 0 = off): protect moving anchors. While scoring, each visible anchor's centre is projected
+# into the training view and the blurred motion difference d (utils/gpu_views.py, the motion-weighted L1's map) is read
+# there; m = its mean over the scored views that saw the anchor. At PRUNE_AT the score becomes score * (1 + g * m / mean m).
+PRUNE_MOTION = float(os.environ.get('PRUNE_MOTION', '0'))             # first training iteration whose render is scored
 REC = None
+
+
+@torch.no_grad()
+def _accumulate_motion(self, L, vc):
+    """PRUNE_MOTION: add the blurred motion difference at each visible anchor's projected centre (previous render)."""
+    gv = L.get('gpu_views')
+    last = getattr(gv, '_blur_last', None) if gv is not None else None
+    # this hook runs at the start of an iteration, after view_idx moved on but before the new view's weight():
+    # _blur_last still holds the map of the previous iteration's view, the one render_pkg / viewpoint_cam belong to
+    if last is None or tuple(last[2].shape[-2:]) != (int(vc.image_height), int(vc.image_width)):
+        return
+    d = last[2]                                                    # [1, h, w] at the render's resolution
+    vis = L['voxel_visible_mask'].nonzero().view(-1)
+    xyz = self.get_anchor.index_select(0, vis)
+    P = vc.full_proj_transform.to(xyz.device)
+    ph = torch.cat([xyz, torch.ones_like(xyz[:, :1])], 1) @ P
+    w = ph[:, 3:4]
+    ndc = ph[:, :2] / w.clamp(min=1e-7)
+    ok = (w[:, 0] > 1e-7) & (ndc.abs() <= 1).all(1)
+    val = torch.nn.functional.grid_sample(d[None], ndc.view(1, -1, 1, 2), mode='bilinear', align_corners=False).view(-1)
+    self._mot.index_add_(0, vis, val * ok)
+    self._mot_n.index_add_(0, vis, ok.float())
 
 
 def lr_with_target(self, iteration, *a, **k):
@@ -166,6 +192,9 @@ def lr_with_target(self, iteration, *a, **k):
             REC.active = True
             self._score = torch.zeros(self.get_anchor.shape[0], device='cuda', dtype=torch.float64)
             self._scored_views = 0; self._t_score = 0.0
+            if PRUNE_MOTION > 0:
+                self._mot = torch.zeros(self.get_anchor.shape[0], device='cuda')
+                self._mot_n = torch.zeros(self.get_anchor.shape[0], device='cuda')
         if PRUNE_FROM < iteration <= PRUNE_AT:
             t0 = time.perf_counter()
             fr = sys._getframe(1)
@@ -178,6 +207,8 @@ def lr_with_target(self, iteration, *a, **k):
             px = float(full.image_height * full.image_width) / float(vc.image_height * vc.image_width)
             assert accumulate_train_score(self._score, L['render_pkg'], L['voxel_visible_mask'], REC, PRUNE_BETA,
                                           self.n_offsets, weight=px), f'no hits recorded for the training render of it {iteration - 1}'
+            if PRUNE_MOTION > 0:
+                _accumulate_motion(self, L, vc)
             self._scored_views += 1
             self._t_score += time.perf_counter() - t0
         if iteration == PRUNE_AT:
@@ -185,7 +216,20 @@ def lr_with_target(self, iteration, *a, **k):
             t0 = time.perf_counter()
             n_ref = self.referenceClipGaussianModel.get_anchor.shape[0]
             score = self._score
-            keep = keep_top(score, PRUNE_TARGET)
+            mlog = {}
+            if PRUNE_MOTION > 0:
+                m = self._mot / self._mot_n.clamp(min=1)
+                boost = 1 + PRUNE_MOTION * m / m[self._mot_n > 0].mean().clamp(min=1e-12)
+                keep_plain = keep_top(score, PRUNE_TARGET)
+                score = score * boost.double()
+                keep = keep_top(score, PRUNE_TARGET)
+                hi = m > torch.quantile(m[self._mot_n > 0], 0.9)          # the 10% most-moving seen anchors
+                mlog = dict(prune_motion=PRUNE_MOTION, motion_mean=float(m[self._mot_n > 0].mean()),
+                            boost_max=float(boost.max()), kept_changed=int((keep != keep_plain).sum() // 2),
+                            top10pct_motion_kept=float(keep[hi].float().mean()), top10pct_motion_kept_plain=float(keep_plain[hi].float().mean()))
+                del self._mot, self._mot_n
+            else:
+                keep = keep_top(score, PRUNE_TARGET)
             keep_ref, keep_res = keep[:n_ref], keep[n_ref:]
             n_res = int(keep_res.shape[0])
             prune_residuals(self, keep_res, keep_ref)
@@ -199,7 +243,7 @@ def lr_with_target(self, iteration, *a, **k):
                        score_share_kept=float(score[keep].sum() / tot),
                        reference_score_share=float(score[:n_ref].sum() / tot),
                        zero_score_reference=int((score[:n_ref] == 0).sum()), zero_score_residual=int((score[n_ref:] == 0).sum()),
-                       seconds_scoring_hooks=round(self._t_score, 3), seconds_prune=round(time.perf_counter() - t0, 3))
+                       seconds_scoring_hooks=round(self._t_score, 3), seconds_prune=round(time.perf_counter() - t0, 3), **mlog)
             os.makedirs(os.path.join(arg('-m'), 'prune'), exist_ok=True)
             json.dump(log, open(os.path.join(arg('-m'), 'prune', f'prune_clip{log["clip"]:02d}.json'), 'w'), indent=1)
             print('[prune-target]', log)
