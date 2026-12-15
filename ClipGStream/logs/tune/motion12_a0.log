@@ -1,0 +1,44 @@
+[21:56:35] spawn clip 1
+[21:56:38] source clip 1
+[stream] {'clip': 1, 'spawn_s': 3.213, 'train_script_s': 14.066, 'cleanup_s': 0.331, 'total_s': 17.61, 'mem_after_cleanup_mb': 56.4}
+[21:56:52] spawn clip 2
+[21:57:03] source clip 2
+[stream] {'clip': 2, 'spawn_s': 10.147, 'train_script_s': 13.255, 'cleanup_s': 0.376, 'total_s': 23.778, 'mem_after_cleanup_mb': 56.4}
+[21:57:16] spawn clip 3
+[21:57:26] source clip 3
+[stream] {'clip': 3, 'spawn_s': 10.317, 'train_script_s': 13.029, 'cleanup_s': 0.39, 'total_s': 23.737, 'mem_after_cleanup_mb': 56.4}
+[21:57:40] spawn clip 4
+[21:57:50] source clip 4
+[stream] {'clip': 4, 'spawn_s': 10.239, 'train_script_s': 13.281, 'cleanup_s': 0.332, 'total_s': 23.853, 'mem_after_cleanup_mb': 56.4}
+[21:58:04] spawn clip 5
+[21:58:14] source clip 5
+[stream] {'clip': 5, 'spawn_s': 10.593, 'train_script_s': 13.336, 'cleanup_s': 0.403, 'total_s': 24.332, 'mem_after_cleanup_mb': 56.4}
+[21:58:28] spawn clip 6
+[21:58:39] source clip 6
+[stream] {'clip': 6, 'spawn_s': 10.537, 'train_script_s': 13.148, 'cleanup_s': 0.418, 'total_s': 24.104, 'mem_after_cleanup_mb': 56.4}
+[21:58:52] spawn clip 7
+[21:59:03] source clip 7
+[stream] {'clip': 7, 'spawn_s': 10.995, 'train_script_s': 13.307, 'cleanup_s': 0.421, 'total_s': 24.723, 'mem_after_cleanup_mb': 56.4}
+[21:59:17] spawn clip 8
+[21:59:28] source clip 8
+[stream] {'clip': 8, 'spawn_s': 10.861, 'train_script_s': 12.981, 'cleanup_s': 0.438, 'total_s': 24.28, 'mem_after_cleanup_mb': 56.4}
+[21:59:41] spawn clip 9
+[21:59:52] source clip 9
+[stream] {'clip': 9, 'spawn_s': 10.626, 'train_script_s': 13.043, 'cleanup_s': 0.432, 'total_s': 24.101, 'mem_after_cleanup_mb': 56.4}
+[22:00:05] spawn clip 10
+[22:00:16] source clip 10
+[stream] {'clip': 10, 'spawn_s': 11.006, 'train_script_s': 13.09, 'cleanup_s': 0.503, 'total_s': 24.599, 'mem_after_cleanup_mb': 56.4}
+[22:00:30] spawn clip 11
+[22:00:41] source clip 11
+[stream] {'clip': 11, 'spawn_s': 11.239, 'train_script_s': 13.232, 'cleanup_s': 0.472, 'total_s': 24.943, 'mem_after_cleanup_mb': 56.4}
+[22:00:57] render frames 0-300
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion12_a0/test/ours_300/videos/0/0_300.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion12_a0/test/ours_300/videos/0/gt_0_300.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion12_a0/test/ours_300/videos/1/0_300.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion12_a0/test/ours_300/videos/1/gt_0_300.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion12_a0/test/ours_300/videos/2/0_300.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion12_a0/test/ours_300/videos/2/gt_0_300.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion12_a0/test/ours_300/videos/3/0_300.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion12_a0/test/ours_300/videos/3/gt_0_300.mp4
+wrote output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion12_a0/curves/training_curves.png, final_per_clip.png, summary.csv
+[22:03:18] done output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion12_a0 (clips 1-11)

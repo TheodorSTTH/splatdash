@@ -13,6 +13,10 @@ Anchor score = sum over its (up to 10) children and over the scored views. The l
 Library use (residual pruning inside a training run, see train_carry.py: PRUNE_RES):
     scores = anchor_scores(pc, cams, pipe, clip_id, beta)
     prune_residuals(pc, keep_mask)
+Training-time scoring (train_carry.py: PRUNE_TARGET), no extra renders:
+    rec = HitRecorder().install()        # count_hits after every rasterizer forward while rec.active
+    ... each training iteration: accumulate_train_score(score, render_pkg, visible_mask, rec, beta)
+    keep_ref, keep_res = joint keep of the top PRUNE_TARGET scores; prune_residuals(pc, keep_res, keep_ref)
 Command line (reference pruning, once, before the source clips):
     python lossspawn/prune.py --reference <ClipGStream model args> --prune_ratio 0.3 --beta 0.1 --view_frac 0.2
     rewrites <model>/history/point/0.ply with the kept reference anchors (the original is kept as 0.full.ply).
@@ -60,6 +64,73 @@ def anchor_scores(pc, cams, pipe, clip_id, beta=0.1, bg=None):
     return score
 
 
+class HitRecorder:
+    """Stands in for the rendering rasterizer package's _C (utils/rasterizer_select.PKG). While `active`, every rasterize_gaussians call of a
+    training render (means3D requires grad; evaluation renders run under no_grad and are skipped) is followed by
+    count_hits on the forward's own geometry/binning/image buffers (a replay of the forward blend only: no
+    preprocessing, no sort). The hits are stored keyed by the means3D tensor (data pointer, length), so the training
+    loop fetches the ones of its own render (render_pkg['neural_points'] is that tensor)."""
+
+    def __init__(self, keep_last=2):
+        from utils.rasterizer_select import PKG, split_forward_outputs
+        self._pkg, self._split = PKG, split_forward_outputs     # the package that renders (CLIPGS_RASTERIZER)
+        self._orig = PKG._C
+        self.active = False
+        self.keep_last = keep_last
+        self.hits = {}
+
+    def install(self):
+        self._pkg._C = self                # the wrapper looks up the module global _C on every call
+        return self
+
+    def __getattr__(self, name):           # count_hits, rasterize_gaussians_backward, mark_visible, ...
+        return getattr(self._orig, name)
+
+    def rasterize_gaussians(self, *args):
+        out = self._orig.rasterize_gaussians(*args)
+        if self.active and args[1].requires_grad:
+            means3D, H, W = args[1], int(args[12]), int(args[13])
+            num_rendered, geom, binning, img = self._split(out)
+            self.hits[(means3D.data_ptr(), int(means3D.shape[0]))] = self._orig.count_hits(
+                int(means3D.shape[0]), num_rendered, W, H, geom, binning, img)
+            while len(self.hits) > self.keep_last:
+                self.hits.pop(next(iter(self.hits)))
+        return out
+
+    def pop(self, xyz):
+        return self.hits.pop((xyz.data_ptr(), int(xyz.shape[0])), None)
+
+
+@torch.no_grad()
+def accumulate_train_score(score, render_pkg, visible_mask, rec, beta, n_offsets, weight=1.0):
+    """Add one training view's LightGaussian score (times `weight`) to the per-anchor `score` [N_anchors] (float64),
+    using the hits recorded for this render. Returns False if no hits were recorded for it."""
+    xyz = render_pkg['neural_points']
+    hits = rec.pop(xyz)
+    if hits is None:
+        return False
+    mask = render_pkg['selection_mask']
+    opacity = render_pkg['neural_opacity'].view(-1)[mask]          # the opacities that were rasterised
+    scaling = render_pkg['scaling']
+    if hits.shape[0] == mask.numel():   # CLIPGS_FAST_NGS: every child was rasterised (opacity-0 ones got no hits)
+        hits, scaling = hits[mask], scaling[mask]
+    child = hits.double() * opacity.double() * scaling.double().prod(1).clamp(min=1e-30).pow(beta)
+    if weight != 1.0:
+        child = child * weight
+    owner = visible_mask.nonzero().view(-1).repeat_interleave(n_offsets)[mask]
+    score.index_add_(0, owner, child)
+    return True
+
+
+def keep_top(scores, n_keep):
+    """True for the n_keep highest scores (ties broken by index, deterministic)."""
+    n = scores.shape[0]
+    keep = torch.zeros(n, dtype=torch.bool, device=scores.device)
+    order = torch.argsort(scores, descending=True, stable=True)
+    keep[order[:min(n_keep, n)]] = True
+    return keep
+
+
 def keep_mask_from_scores(scores, ratio):
     """True for anchors kept: drop the floor(ratio * n) lowest scores (ties broken by index, deterministic)."""
     n = scores.shape[0]
@@ -79,11 +150,16 @@ def sample_cams(dataset, view_frac):
 
 
 @torch.no_grad()
-def prune_residuals(pc, keep):
+def prune_residuals(pc, keep, ref_keep=None):
     """Remove residual anchors where keep is False from a SourceClipGaussianModel during training.
     Unlike SourceClipGaussianModel.prune_anchor this only removes rows: it does not clamp the remaining
-    anchors' scaling. Adam state is sliced along. Reference anchors are untouched."""
+    anchors' scaling. Adam state is sliced along. With ref_keep (bool over the current reference anchors) the
+    reference anchors where it is False are removed too, for this clip only: the reference model is sliced in
+    memory (scene.gaussian_model_of_source.slice_reference_anchors); history/point/0.ply is not touched."""
     n_ref = pc.referenceClipGaussianModel.get_anchor.shape[0]
+    if ref_keep is None:
+        ref_keep = torch.ones(n_ref, dtype=torch.bool, device=keep.device)
+    assert ref_keep.shape[0] == n_ref
     assert keep.shape[0] == pc._anchor.shape[0]
     for group in pc.optimizer.param_groups:
         if group['name'] not in ('anchor', 'anchor_feat', 'opacity', 'scaling', 'rotation', 'offset'):
@@ -102,7 +178,7 @@ def prune_residuals(pc, keep):
     if pc._offset.shape[0] == keep.shape[0]:                 # _offset is not optimised in source clips
         pc._offset = nn.Parameter(pc._offset.detach()[keep].clone(), requires_grad=pc._offset.requires_grad)
     # per-anchor bookkeeping over [reference + residual] (densification statistics; unused when it is off)
-    full_keep = torch.cat([torch.ones(n_ref, dtype=torch.bool, device=keep.device), keep])
+    full_keep = torch.cat([ref_keep.to(keep.device), keep])
     child_keep = full_keep.repeat_interleave(pc.n_offsets)
     for name in ('opacity_accum', 'opacity_max', 'anchor_demon', 'dynamic_mask'):
         t = getattr(pc, name, None)
@@ -115,6 +191,9 @@ def prune_residuals(pc, keep):
     if hasattr(pc, 'reference_anchors_mask') and torch.is_tensor(pc.reference_anchors_mask) \
             and pc.reference_anchors_mask.shape[0] == full_keep.shape[0]:
         pc.reference_anchors_mask = pc.reference_anchors_mask[full_keep.to(pc.reference_anchors_mask.device)]
+    if not bool(ref_keep.all()):
+        from scene.gaussian_model_of_source import slice_reference_anchors
+        slice_reference_anchors(pc.referenceClipGaussianModel, ref_keep)
     torch.cuda.empty_cache()
 
 

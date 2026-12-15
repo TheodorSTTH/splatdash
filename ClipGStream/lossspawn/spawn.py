@@ -19,6 +19,19 @@ For source clip k (k >= 1), given the trained model of clip k-1 in --model_path:
      grid boundary). Normalised to a probability p(v).
   5. r*N voxels are drawn from p (with replacement), one anchor at a uniform random position in each.
 --method random draws the r*N voxels uniformly from the voxels seen by >= min_cams cameras instead.
+--method motion: as loss, but the per-camera map is the clip motion map of the ground truth (utils/motion_map.py:
+  mean over the clip's frames of blur|I_t - clip median|, minus the camera's median motion level, clamped at 0), no
+  initial-scene rendering (depth weights all 1, so pass 2 only decodes the clip's images), no edge prior, and the r*N
+  new anchors are drawn from p(v) = floor * uniform over seen voxels + (1 - floor) * score(v) / sum(score)  (--floor).
+--method track: no images, no rendering. The clip k-1 model is evaluated at --track_times times of its clip (its own
+  hash grid and MLPs). Per anchor: how far its children move (opacity-weighted displacement from their mean position),
+  plus how much their opacity and colour change (times the anchor's scale, so all terms are lengths). (1 - floor) of the
+  r*N new anchors are drawn proportional to that score, each at the position of one of the anchor's children at a
+  random sampled time (chosen by opacity) plus Gaussian noise of --track_sigma voxels; floor of them uniformly from the
+  voxels inside >= min_cams training-camera frusta (voxel centres projected into the cameras; no ray tracing).
+Carry-over (all methods): if training of clip k-1 saved history/point/{k-1}.carry_score.npy (CLIPGS_CARRY_SCORE=1:
+  per residual anchor, the sum of its children's opacity over the training renders after the last pruning), the top
+  (1-r)*N residuals by that score are carried and pass 1 (rendering every training view) is skipped.
 --method none writes an empty residual set.
 Writes the residual .ply that ClipGStream's trainSourceClip.py loads, plus a JSON log and diagnostics.
 """
@@ -38,10 +51,7 @@ from gaussian_renderer import prefilter_voxel, generate_full_neural_gaussians  #
 # Rasterizer: 'snug' (default) = SnugBox + AccuTile tile binning (submodules/diff-gaussian-rasterization-snug):
 # identical images and gradients, fewer Gaussian-tile pairs. CLIPGS_RASTERIZER=orig selects the original.
 import os as _os
-if _os.environ.get('CLIPGS_RASTERIZER', 'snug') == 'orig':
-    from diff_gaussian_rasterization import GaussianRasterizationSettings, GaussianRasterizer  # noqa: E402
-else:
-    from diff_gaussian_rasterization_snug import GaussianRasterizationSettings, GaussianRasterizer  # noqa: E402
+from utils.rasterizer_select import GaussianRasterizationSettings, GaussianRasterizer  # noqa: E402  (CLIPGS_RASTERIZER)
 from utils.loss_utils import ssim  # noqa: E402
 from plyfile import PlyData, PlyElement  # noqa: E402
 
@@ -60,7 +70,7 @@ parser = argparse.ArgumentParser()
 lp, op, pp, hp = ModelParams(parser), OptimizationParams(parser), PipelineParams(parser), ModelHiddenParams(parser)
 parser.add_argument('--configs', type=str)
 parser.add_argument('--clip', type=int, required=True, help='source clip to create residual anchors for')
-parser.add_argument('--method', choices=['loss', 'random', 'none'], default='loss')
+parser.add_argument('--method', choices=['loss', 'random', 'motion', 'track', 'none'], default='loss')
 parser.add_argument('--N', type=int, default=120000, help='residual anchors per source clip (excl. reference)')
 parser.add_argument('--r', type=float, default=0.5, help='share of the N anchors that are new')
 parser.add_argument('--grid', type=int, default=256, help='voxels along the longest axis of the grid')
@@ -71,10 +81,15 @@ parser.add_argument('--behind_w', type=float, default=0.3, help='weight of votes
 parser.add_argument('--depth_tol', type=float, default=0.1, help='relative depth margin counted as "at the surface"')
 parser.add_argument('--alpha_edge', type=float, default=0.5, help='edge prior strength (0 = off)')
 parser.add_argument('--median_sub', action='store_true', help='subtract each camera\'s median loss')
+parser.add_argument('--floor', type=float, default=0.1, help='--method motion: share of new anchors drawn uniformly from the seen voxels')
+parser.add_argument('--track_times', type=int, default=5, help='--method track: time samples over clip k-1')
+parser.add_argument('--track_sigma', type=float, default=2.0, help='--method track: position noise, in voxels of the grid')
 parser.add_argument('--out_ply', required=True)
 parser.add_argument('--log_dir', required=True)
 parser.add_argument('--seed', type=int, default=0)
 parser.add_argument('--workers', type=int, default=16)
+parser.add_argument('--slow', action='store_true', help='render every training view even when the result is not needed '
+                    '(the default skips pass 1 when every previous residual is carried, and pass 2 for --method random)')
 args = parser.parse_args()
 if args.configs:
     import mmcv
@@ -194,9 +209,46 @@ def render_rgbd(cam, keep=None, want_depth=True, importance=None):
 
 loader = lambda: torch.utils.data.DataLoader(cams, batch_size=None, shuffle=False, num_workers=args.workers)
 
+
+def skip_loader():
+    """Take the random number a loader() pass draws when its iterator is created (DataLoader seed), without loading
+    anything, so the random stream continues as in a run that rendered the pass. (Spawn is not bit-reproducible
+    anyway: float atomics in the back-projection vary run to run; the seen-voxel set, which random samples from,
+    is identical with and without the rendering pass.)"""
+    iter(torch.utils.data.DataLoader(cams, batch_size=None, shuffle=False, num_workers=0))
+
 # ----------------------------------------------------------------- pass 1: which residuals to carry over
 keep = None
-if n_carry_target > 0 and n_prev_res > 0:
+_cs_file = os.path.join(args.model_path, 'history', 'point', f'{prev}.carry_score.npy')
+_carry_score = None
+if n_carry_target > 0 and n_prev_res > n_carry_target and os.path.exists(_cs_file) and not args.slow:
+    _carry_score = torch.from_numpy(np.load(_cs_file)).cuda()
+    if _carry_score.shape[0] != n_prev_res:
+        log['carry_score_ignored'] = f'{_carry_score.shape[0]} scores for {n_prev_res} residuals'
+        _carry_score = None
+if _carry_score is not None:
+    # training-time carry score: the top residuals by summed child opacity over clip k-1's training renders
+    order = torch.argsort(_carry_score, descending=True, stable=True)
+    carry_idx = order[:n_carry_target]
+    carried = anchors_all[n_ref:][carry_idx]
+    keep = torch.zeros(anchors_all.shape[0], dtype=torch.bool, device='cuda')
+    keep[:n_ref] = True
+    keep[n_ref + carry_idx] = True
+    log['carry_importance_kept_share'] = float(_carry_score[carry_idx].sum() / _carry_score.sum().clamp(min=1e-9))
+    log['pass1_skipped'] = 'training-time carry score'
+    t = tick('pass1_carry_selection', t)
+elif n_carry_target > 0 and n_prev_res > 0 and n_prev_res <= n_carry_target and not args.slow:
+    # every previous residual is carried (e.g. after pruning): no ranking needed, keep them in file order
+    skip_loader()
+    carry_idx = torch.arange(n_prev_res, device='cuda')
+    carried = anchors_all[n_ref:][carry_idx]
+    keep = torch.zeros(anchors_all.shape[0], dtype=torch.bool, device='cuda')
+    keep[:n_ref] = True
+    keep[n_ref + carry_idx] = True
+    log['carry_importance_kept_share'] = 1.0
+    log['pass1_skipped'] = 'all previous residuals carried'
+    t = tick('pass1_carry_selection', t)
+elif n_carry_target > 0 and n_prev_res > 0:
     imp = torch.zeros(anchors_all.shape[0], device='cuda')
     for cam in loader():
         render_rgbd(cam, want_depth=False, importance=imp)
@@ -214,11 +266,111 @@ else:
 n_new = args.N - carried.shape[0]
 log.update(n_carried=int(carried.shape[0]), n_new=int(n_new))
 
+# ------------------------------------------------------------------- --method track (no images, no rendering)
+if args.method == 'track':
+    from utils.fast_ngs import hash_field_nosync
+    from utils.graphics_utils import getWorld2View2
+    A = anchors_all; K = pc.n_offsets
+    sta = pc.get_anchor_feat; gscale = pc.get_scaling
+    TT = args.track_times
+    times = [i / (TT - 1) * (CS - 1) / CS for i in range(TT)]     # clip k-1's first .. last frame
+    X, O, Cc = [], [], []
+    for tt in times:
+        dyn, _ = hash_field_nosync(pc.dynamic_module, A, tt)
+        feat = torch.cat([sta, dyn], -1) if pc.opt.open_feat_cat else sta + dyn
+        O.append(torch.relu(pc.get_opacity_mlp(feat).view(-1, K)))
+        Cc.append(pc.get_color_mlp(feat).view(-1, K, 3))
+        X.append(A[:, None, :] + pc.get_offset_mlp(feat).view(-1, K, 3) * gscale[:, None, :3])
+    X, O, Cc = torch.stack(X), torch.stack(O), torch.stack(Cc)            # [T,N,K,3], [T,N,K], [T,N,K,3]
+    size = gscale[:, 3:].norm(dim=1)                                      # anchor scale, a length
+    disp = (O * (X - X.mean(0, keepdim=True)).norm(dim=-1)).mean(0).sum(1)
+    dop = O.std(0).sum(1) * size
+    dcol = (O * (Cc - Cc.mean(0, keepdim=True)).norm(dim=-1)).mean(0).sum(1) * size
+    mscore = disp + dop + dcol
+    log['track'] = dict(times=TT, score_disp=float(disp.sum()), score_opacity=float(dop.sum()), score_color=float(dcol.sum()))
+    t = tick('track_scores', t)
+    # sampling domain of the floor: voxels inside >= min_cams training-camera frusta (centres projected)
+    bmin, bmax = ref_anchor.min(0).values, ref_anchor.max(0).values
+    ext = bmax - bmin; vs = float(ext.max()) / args.grid
+    dims = torch.clamp(torch.ceil(ext / vs).long(), min=1)
+    V = int(dims.prod())
+    iz = torch.arange(V, device='cuda')
+    stride = torch.tensor([int(dims[1]) * int(dims[2]), int(dims[2]), 1], device='cuda')
+    ijk = torch.stack([iz // stride[0], (iz // stride[1]) % dims[1], iz % dims[2]], 1)
+    ctr = bmin + (ijk.float() + 0.5) * vs
+    nseen = torch.zeros(V, device='cuda', dtype=torch.int32)
+    ds = info.train_cameras                                                # poses / intrinsics only, no image decoding
+    for i0 in range(0, len(ds), CS):                                       # one camera per view (static cameras)
+        R, T = ds.image_poses[i0]
+        (wpx, hpx), (fx, fy) = ds.img_whs_cps[i0], ds.focal_cps[i0]
+        w2v = torch.tensor(getWorld2View2(R, T), device='cuda', dtype=torch.float32)
+        pcam = ctr @ w2v[:3, :3].T + w2v[:3, 3]
+        z = pcam[:, 2]
+        nseen += ((z > 0.01) & ((pcam[:, 0] / z).abs() <= wpx / (2 * fx)) & ((pcam[:, 1] / z).abs() <= hpx / (2 * fy))).int()
+    seen_region = nseen >= args.min_cams
+    log.update(grid_min=bmin.tolist(), grid_dims=dims.tolist(), voxel_size=vs, voxels=V, voxels_seen=int(seen_region.sum()))
+    n_floor = int(round(args.floor * n_new)); n_mot = n_new - n_floor
+    pick = torch.multinomial(seen_region.float(), n_floor, replacement=True) if n_floor > 0 else iz[:0]
+    pijk = torch.stack([pick // stride[0], (pick // stride[1]) % dims[1], pick % dims[2]], 1).float()
+    floor_xyz = bmin + (pijk + torch.rand_like(pijk)) * vs
+    if n_mot > 0 and mscore.sum() > 0:
+        a = torch.multinomial(mscore / mscore.sum(), n_mot, replacement=True)
+        ti = torch.randint(0, TT, (n_mot,), device='cuda')
+        w = O[ti, a] + 1e-6                                                 # children of that anchor at that time
+        kk = torch.multinomial(w, 1).squeeze(1)
+        mot_xyz = X[ti, a, kk] + torch.randn(n_mot, 3, device='cuda') * (args.track_sigma * vs)
+        mot_xyz = torch.maximum(torch.minimum(mot_xyz, bmax), bmin)
+    else:
+        mot_xyz = A[:0]
+    _ms = mscore.sort(descending=True).values.cumsum(0) / mscore.sum().clamp(min=1e-12)
+    log['track_half_of_score_in_top_pct_anchors'] = round(100 * (int((_ms < 0.5).sum()) + 1) / mscore.numel(), 3)
+    log['track_score_ref_share'] = float(mscore[:n_ref].sum() / mscore.sum().clamp(min=1e-12))
+    xyz = torch.cat([carried, mot_xyz, floor_xyz], 0)
+    write_ply(args.out_ply, xyz.cpu().numpy())
+    np.save(args.out_ply + '.carried_idx.npy', (carry_idx if carried.shape[0] else torch.zeros(0, dtype=torch.long)).cpu().numpy())
+    log.update(n_written=int(xyz.shape[0]), n_new_motion=int(mot_xyz.shape[0]), n_new_floor=int(floor_xyz.shape[0]), floor=args.floor)
+    t = tick('sampling_and_write', t)
+    timings['total'] = round(time.perf_counter() - T0, 3)
+    log['timings'] = timings
+    json.dump(log, open(os.path.join(args.log_dir, f'spawn_clip{k:02d}.json'), 'w'), indent=1)
+    print(json.dumps(log))
+    sys.exit(0)
+
 # ------------------------------------------------- pass 2: initial-loss-maps and depth of the initial scene
 lam = opt.lambda_dssim
 loss_maps, depth_maps, cam_list = [], [], []
 cur, acc_l, acc_d = -1, None, []
-for i, cam in enumerate(loader()):
+if args.method == 'random' and not args.slow:
+    # random draws from the voxels that >= min_cams cameras' rays traverse: that needs only each view's camera
+    # (its first frame, as below), not the rendered loss and depth maps (they only weight the loss score)
+    skip_loader()
+    rng = torch.get_rng_state()             # loading a camera here must not touch the sampling RNG stream (the
+    for v in range(n_views):                # rendering pass loads them in DataLoader worker processes)
+        cam = cams[v * CS]
+        cam_list.append(cam)
+        loss_maps.append(torch.zeros(int(cam.image_height), int(cam.image_width), device='cuda'))
+        depth_maps.append(torch.full((int(cam.image_height), int(cam.image_width)), 1e10, device='cuda'))
+    torch.set_rng_state(rng)
+    log['pass2_skipped'] = 'method random: seen voxels need camera rays only'
+if args.method == 'motion':
+    # clip motion maps from the ground truth only (utils/motion_map.py); no rendering, so no depth guide
+    from utils.motion_map import motion_magnitude
+    cur, frames = -1, []
+    def _flush():
+        m = motion_magnitude(torch.stack(frames).float().div_(255))[:, 0].mean(0)
+        loss_maps.append((m - m.median()).clamp(min=0))
+        depth_maps.append(torch.full_like(m, 1e10))
+    for i, cam in enumerate(loader()):
+        v = i // CS
+        if v != cur:
+            if frames:
+                _flush()
+            cur, frames = v, []
+            cam_list.append(cam)
+        frames.append(cam.original_image.cuda().mul(255).add_(0.5).clamp_(0, 255).to(torch.uint8))
+    _flush(); del frames
+    log['pass2_skipped'] = 'method motion: GT motion maps, no rendering'
+for i, cam in enumerate(loader() if not cam_list else []):
     v = i // CS
     rgb, depth = render_rgbd(cam, keep=keep)
     gt = cam.original_image.cuda()
@@ -230,7 +382,8 @@ for i, cam in enumerate(loader()):
         cur, acc_l, acc_d = v, torch.zeros_like(pix), []
         cam_list.append(cam)
     acc_l += pix; acc_d.append(depth)
-loss_maps.append(acc_l / CS); depth_maps.append(torch.stack(acc_d).median(0).values)
+if acc_l is not None:
+    loss_maps.append(acc_l / CS); depth_maps.append(torch.stack(acc_d).median(0).values)
 if args.median_sub:
     loss_maps = [(m - m.median()).clamp(min=0) for m in loss_maps]
 log['mean_loss_per_camera'] = [round(float(m.mean()), 5) for m in loss_maps]
@@ -312,7 +465,7 @@ iz = torch.arange(V, device='cuda')
 ijk = torch.stack([iz // stride[0], (iz // stride[1]) % dims[1], iz % dims[2]], 1).float() + 0.5
 rel = (ijk / dims[None].float())                                   # 0..1 per axis
 closeness = 1 - (torch.minimum(rel, 1 - rel) * 2).amin(1)
-prob = score * (1 + args.alpha_edge * closeness)
+prob = score * (1 + args.alpha_edge * closeness) if args.method != 'motion' else score
 log.update(voxels=V, voxels_seen=int(seen_region.sum()), voxels_scored=int((score > 0).sum()))
 _ps = (prob / prob.sum()).sort(descending=True).values
 log['prob_mass_top_1pct_seen'] = float(_ps[:max(1, int(0.01 * int(seen_region.sum())))].sum())
@@ -322,6 +475,12 @@ del _ps
 # ------------------------------------------------------------------------------------ sample anchors
 if args.method == 'loss':
     pv = prob / prob.sum()
+elif args.method == 'motion':
+    uni = seen_region.float() / seen_region.sum()
+    pv = args.floor * uni + (1 - args.floor) * (prob / prob.sum().clamp(min=1e-12) if prob.sum() > 0 else uni)
+    _pm = pv.sort(descending=True).values.cumsum(0)
+    log['motion_half_of_new_in_top_pct_seen'] = round(100 * (int((_pm < 0.5).sum()) + 1) / int(seen_region.sum()), 3)
+    log['floor'] = args.floor
 else:
     pv = seen_region.float() / seen_region.sum()
 pick = torch.multinomial(pv, n_new, replacement=True) if n_new > 0 else torch.zeros(0, dtype=torch.long, device='cuda')

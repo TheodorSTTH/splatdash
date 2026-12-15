@@ -1,0 +1,90 @@
+[14:25:21] fast: patch_match max_image_size=800 geom=0 iters=3
+/data/gs/splatdash/ClipGStream/data/n3dv_densecmp/fast/stereo/fused.ply: fused 174872 -> voxel 0.012 174636
+[time] fast patch_match 0.0 s, fusion 0.0 s, voxel 1.8 s
+[14:25:23] fast: clip 0
+[14:26:53] fast: clips 1-8
+[14:26:53] spawn clip 1
+[14:27:00] source clip 1
+[14:27:32] spawn clip 2
+[14:27:45] source clip 2
+[14:28:17] spawn clip 3
+[14:28:29] source clip 3
+[14:29:02] spawn clip 4
+[14:29:14] source clip 4
+[14:29:47] spawn clip 5
+[14:29:59] source clip 5
+[14:30:31] spawn clip 6
+[14:30:44] source clip 6
+[14:31:16] spawn clip 7
+[14:31:29] source clip 7
+[14:32:01] spawn clip 8
+[14:32:14] source clip 8
+wrote output/n3dv_ls-random-N60000-r0.5-warmgrid-it300-prune100k-fast-resfixed-reffast/curves/training_curves.png, final_per_clip.png, summary.csv
+[14:32:46] done output/n3dv_ls-random-N60000-r0.5-warmgrid-it300-prune100k-fast-resfixed-reffast (clips 1-8, no render)
+[14:32:46] s800g: patch_match max_image_size=800 geom=1 iters=5
+/data/gs/splatdash/ClipGStream/data/n3dv_densecmp/s800g/stereo/fused.ply: fused 188355 -> voxel 0.012 187525
+[time] s800g patch_match 210.4 s, fusion 2.6 s, voxel 1.9 s
+[14:36:21] s800g: clip 0
+[14:37:51] s800g: clips 1-8
+[14:37:51] spawn clip 1
+[14:37:58] source clip 1
+[14:38:31] spawn clip 2
+[14:38:43] source clip 2
+[14:39:15] spawn clip 3
+[14:39:28] source clip 3
+[14:40:01] spawn clip 4
+[14:40:13] source clip 4
+[14:40:46] spawn clip 5
+[14:40:59] source clip 5
+[14:41:32] spawn clip 6
+[14:41:44] source clip 6
+[14:42:17] spawn clip 7
+[14:42:29] source clip 7
+[14:43:02] spawn clip 8
+[14:43:15] source clip 8
+wrote output/n3dv_ls-random-N60000-r0.5-warmgrid-it300-prune100k-fast-resfixed-refs800g/curves/training_curves.png, final_per_clip.png, summary.csv
+[14:43:48] done output/n3dv_ls-random-N60000-r0.5-warmgrid-it300-prune100k-fast-resfixed-refs800g (clips 1-8, no render)
+[14:43:48] s1600p: patch_match max_image_size=1600 geom=0 iters=5
+/data/gs/splatdash/ClipGStream/data/n3dv_densecmp/s1600p/stereo/fused.ply: fused 472078 -> voxel 0.012 467442
+[time] s1600p patch_match 200.3 s, fusion 23.7 s, voxel 4.3 s
+[14:47:37] s1600p: clip 0
+[14:49:33] s1600p: clips 1-8
+[14:49:33] spawn clip 1
+[14:49:40] source clip 1
+[14:50:16] spawn clip 2
+[14:50:29] source clip 2
+[14:51:04] spawn clip 3
+[14:51:17] source clip 3
+[14:51:53] spawn clip 4
+[14:52:05] source clip 4
+[14:52:41] spawn clip 5
+[14:52:54] source clip 5
+[14:53:29] spawn clip 6
+[14:53:42] source clip 6
+[14:54:18] spawn clip 7
+[14:54:31] source clip 7
+[14:55:07] spawn clip 8
+[14:55:19] source clip 8
+wrote output/n3dv_ls-random-N60000-r0.5-warmgrid-it300-prune100k-fast-resfixed-refs1600p/curves/training_curves.png, final_per_clip.png, summary.csv
+[14:55:56] done output/n3dv_ls-random-N60000-r0.5-warmgrid-it300-prune100k-fast-resfixed-refs1600p (clips 1-8, no render)
+[14:55:56] orig: clip 0
+[14:57:45] orig: clips 1-8
+[14:57:45] spawn clip 1
+[14:57:52] source clip 1
+[14:58:27] spawn clip 2
+[14:58:34] source clip 2
+[14:59:10] spawn clip 3
+[14:59:23] source clip 3
+[14:59:58] spawn clip 4
+[15:00:10] source clip 4
+[15:00:46] spawn clip 5
+[15:00:59] source clip 5
+[15:01:34] spawn clip 6
+[15:01:47] source clip 6
+[15:02:23] spawn clip 7
+[15:02:36] source clip 7
+[15:03:11] spawn clip 8
+[15:03:23] source clip 8
+wrote output/n3dv_ls-random-N60000-r0.5-warmgrid-it300-prune100k-fast-resfixed-reforig/curves/training_curves.png, final_per_clip.png, summary.csv
+[15:04:00] done output/n3dv_ls-random-N60000-r0.5-warmgrid-it300-prune100k-fast-resfixed-reforig (clips 1-8, no render)
+[15:04:00] DENSECMP QUEUE DONE

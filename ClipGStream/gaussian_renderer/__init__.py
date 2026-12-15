@@ -13,13 +13,9 @@ import torch
 from einops import repeat
 import sys
 import math
-# Rasterizer: 'snug' (default) = SnugBox + AccuTile tile binning (submodules/diff-gaussian-rasterization-snug):
-# identical images and gradients, fewer Gaussian-tile pairs. CLIPGS_RASTERIZER=orig selects the original.
-import os as _os
-if _os.environ.get('CLIPGS_RASTERIZER', 'snug') == 'orig':
-    from diff_gaussian_rasterization import GaussianRasterizationSettings, GaussianRasterizer
-else:
-    from diff_gaussian_rasterization_snug import GaussianRasterizationSettings, GaussianRasterizer
+# CLIPGS_RASTERIZER=snug (default) | orig | accel, see utils/rasterizer_select.py. The anchor prefilter always uses
+# a package with ClipGStream's visible_filter (FilterSettings / FilterRasterizer).
+from utils.rasterizer_select import GaussianRasterizationSettings, GaussianRasterizer, FilterSettings, FilterRasterizer
 from scene.gaussian_model_of_reference import ReferenceClipGaussianModel
 from scene.gaussian_model_of_source import SourceClipGaussianModel
 
@@ -44,6 +40,15 @@ def save_anchor(anchor):
     # 保存为 .ply
     o3d.io.write_point_cloud("anchor.ply", pcd)
     print("保存完成 ✅ anchor.ply")
+
+import os as _os_fast
+FAST_NGS = _os_fast.environ.get('CLIPGS_FAST_NGS', '0') == '1'
+if FAST_NGS:
+    from utils.fast_ngs import generate_neural_gaussians_fast
+    from utils.rasterizer_select import PKG as _PKG
+    assert 'snug' in _PKG.__name__ or 'accel' in _PKG.__name__, \
+        'CLIPGS_FAST_NGS keeps opacity-0 Gaussians and needs a SnugBox rasteriser (CLIPGS_RASTERIZER=snug|accel)'
+
 
 def generate_full_neural_gaussians(viewpoint_camera, pc,  visible_mask=None, is_training=False,  timestamp = None , opt_thro = 0.0, clip_id: int = 0, render_mode=False ):
     ## view frustum filtering for acceleration    
@@ -367,7 +372,12 @@ def render_3dgs(viewpoint_camera, pc, pipe, bg_color : torch.Tensor, opt_thro = 
         opt_thro = 0.01
         
     opt_thro = 0.0
-    if stage == "fine":
+    gs_mask = None
+    if stage == "fine" and is_training and not render_mode and FAST_NGS and hasattr(pc, 'referenceClipGaussianModel'):
+        # CLIPGS_FAST_NGS=1 (utils/fast_ngs.py): source-clip training renders without host syncs, glue fused
+        xyz, color, opacity, scaling, rot, neural_opacity, mask = generate_neural_gaussians_fast(viewpoint_camera, pc, visible_mask)
+        gs_mask = mask
+    elif stage == "fine":
         xyz, color, opacity, scaling, rot, neural_opacity, mask = \
                                 generate_full_neural_gaussians(viewpoint_camera, pc, visible_mask=visible_mask, is_training=is_training, opt_thro=opt_thro, clip_id=clip_id, render_mode=render_mode)
     elif stage == "coarse":
@@ -480,7 +490,8 @@ def render_3dgs(viewpoint_camera, pc, pipe, bg_color : torch.Tensor, opt_thro = 
                 "selection_mask": mask,
                 "neural_opacity": neural_opacity,
                 "scaling": scaling,
-                "neural_points":xyz
+                "neural_points":xyz,
+                "gs_mask": gs_mask,   # CLIPGS_FAST_NGS: children are not compacted; True = selected (opacity > 0)
                 }
     else:
         return {"render": rendered_image,
@@ -509,7 +520,7 @@ def prefilter_voxel_3dgs(viewpoint_camera, pc, pipe, bg_color : torch.Tensor, sc
     tanfovx = math.tan(viewpoint_camera.FoVx * 0.5)
     tanfovy = math.tan(viewpoint_camera.FoVy * 0.5)
 
-    raster_settings = GaussianRasterizationSettings(
+    raster_settings = FilterSettings(
         image_height=int(viewpoint_camera.image_height),
         image_width=int(viewpoint_camera.image_width),
         tanfovx=tanfovx,
@@ -524,7 +535,7 @@ def prefilter_voxel_3dgs(viewpoint_camera, pc, pipe, bg_color : torch.Tensor, sc
         debug=pipe.debug,
     )
 
-    rasterizer = GaussianRasterizer(raster_settings=raster_settings)
+    rasterizer = FilterRasterizer(raster_settings=raster_settings)
 
     means3D = pc.get_anchor
 
@@ -565,7 +576,12 @@ def render_2dgs(viewpoint_camera, pc, pipe, bg_color : torch.Tensor, opt_thro = 
         opt_thro = 0.01
         
     opt_thro = 0.0
-    if stage == "fine":
+    gs_mask = None
+    if stage == "fine" and is_training and not render_mode and FAST_NGS and hasattr(pc, 'referenceClipGaussianModel'):
+        # CLIPGS_FAST_NGS=1 (utils/fast_ngs.py): source-clip training renders without host syncs, glue fused
+        xyz, color, opacity, scaling, rot, neural_opacity, mask = generate_neural_gaussians_fast(viewpoint_camera, pc, visible_mask)
+        gs_mask = mask
+    elif stage == "fine":
         xyz, color, opacity, scaling, rot, neural_opacity, mask = \
                                 generate_full_neural_gaussians(viewpoint_camera, pc, visible_mask=visible_mask, is_training=is_training, opt_thro=opt_thro, clip_id=clip_id, render_mode=render_mode)
     elif stage == "coarse":

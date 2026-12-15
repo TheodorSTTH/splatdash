@@ -1,0 +1,35 @@
+[23:04:42] spawn clip 1
+[23:04:46] source clip 1
+[stream] {'clip': 1, 'spawn_s': 4.273, 'train_script_s': 20.638, 'cleanup_s': 0.429, 'total_s': 25.341, 'mem_after_cleanup_mb': 56.1}
+[23:05:08] spawn clip 2
+[23:05:23] source clip 2
+[stream] {'clip': 2, 'spawn_s': 15.622, 'train_script_s': 19.663, 'cleanup_s': 0.544, 'total_s': 35.828, 'mem_after_cleanup_mb': 56.1}
+[23:05:43] spawn clip 3
+[23:05:59] source clip 3
+[stream] {'clip': 3, 'spawn_s': 15.926, 'train_script_s': 19.607, 'cleanup_s': 0.644, 'total_s': 36.177, 'mem_after_cleanup_mb': 56.1}
+[23:06:20] spawn clip 4
+[23:06:35] source clip 4
+[stream] {'clip': 4, 'spawn_s': 15.771, 'train_script_s': 19.533, 'cleanup_s': 0.522, 'total_s': 35.825, 'mem_after_cleanup_mb': 56.1}
+[23:06:55] spawn clip 5
+[23:07:12] source clip 5
+[stream] {'clip': 5, 'spawn_s': 16.15, 'train_script_s': 19.619, 'cleanup_s': 0.585, 'total_s': 36.354, 'mem_after_cleanup_mb': 56.1}
+[23:07:32] spawn clip 6
+[23:07:48] source clip 6
+[stream] {'clip': 6, 'spawn_s': 16.331, 'train_script_s': 19.691, 'cleanup_s': 0.648, 'total_s': 36.67, 'mem_after_cleanup_mb': 56.1}
+[23:08:08] spawn clip 7
+[23:08:25] source clip 7
+[stream] {'clip': 7, 'spawn_s': 16.491, 'train_script_s': 19.497, 'cleanup_s': 0.572, 'total_s': 36.559, 'mem_after_cleanup_mb': 56.1}
+[23:08:45] spawn clip 8
+[23:09:02] source clip 8
+[stream] {'clip': 8, 'spawn_s': 16.896, 'train_script_s': 19.432, 'cleanup_s': 0.637, 'total_s': 36.965, 'mem_after_cleanup_mb': 56.1}
+[23:09:24] render frames 0-225
+output/gz_ls-random-N30000-r0.5-warmgrid-it300-motion_a0/test/ours_300/videos/0/0_225.mp4
+output/gz_ls-random-N30000-r0.5-warmgrid-it300-motion_a0/test/ours_300/videos/0/gt_0_225.mp4
+output/gz_ls-random-N30000-r0.5-warmgrid-it300-motion_a0/test/ours_300/videos/1/0_225.mp4
+output/gz_ls-random-N30000-r0.5-warmgrid-it300-motion_a0/test/ours_300/videos/1/gt_0_225.mp4
+output/gz_ls-random-N30000-r0.5-warmgrid-it300-motion_a0/test/ours_300/videos/2/0_225.mp4
+output/gz_ls-random-N30000-r0.5-warmgrid-it300-motion_a0/test/ours_300/videos/2/gt_0_225.mp4
+output/gz_ls-random-N30000-r0.5-warmgrid-it300-motion_a0/test/ours_300/videos/3/0_225.mp4
+output/gz_ls-random-N30000-r0.5-warmgrid-it300-motion_a0/test/ours_300/videos/3/gt_0_225.mp4
+wrote output/gz_ls-random-N30000-r0.5-warmgrid-it300-motion_a0/curves/training_curves.png, final_per_clip.png, summary.csv
+[23:12:01] done output/gz_ls-random-N30000-r0.5-warmgrid-it300-motion_a0 (clips 1-8)

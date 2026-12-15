@@ -1,0 +1,31 @@
+[21:41:19] spawn clip 1
+[21:41:23] source clip 1
+[stream] {'clip': 1, 'spawn_s': 3.34, 'train_script_s': 14.165, 'cleanup_s': 0.322, 'total_s': 17.827, 'mem_after_cleanup_mb': 56.4}
+[21:41:37] spawn clip 2
+[21:41:47] source clip 2
+[stream] {'clip': 2, 'spawn_s': 9.916, 'train_script_s': 13.053, 'cleanup_s': 0.33, 'total_s': 23.298, 'mem_after_cleanup_mb': 56.4}
+[21:42:01] spawn clip 3
+[21:42:11] source clip 3
+[stream] {'clip': 3, 'spawn_s': 10.138, 'train_script_s': 13.449, 'cleanup_s': 0.349, 'total_s': 23.936, 'mem_after_cleanup_mb': 56.4}
+[21:42:24] spawn clip 4
+[21:42:35] source clip 4
+[stream] {'clip': 4, 'spawn_s': 10.334, 'train_script_s': 13.122, 'cleanup_s': 0.371, 'total_s': 23.828, 'mem_after_cleanup_mb': 56.4}
+[21:42:48] spawn clip 5
+[21:42:59] source clip 5
+[stream] {'clip': 5, 'spawn_s': 10.586, 'train_script_s': 13.069, 'cleanup_s': 0.374, 'total_s': 24.029, 'mem_after_cleanup_mb': 56.4}
+[21:43:12] spawn clip 6
+[21:43:23] source clip 6
+[stream] {'clip': 6, 'spawn_s': 10.693, 'train_script_s': 13.08, 'cleanup_s': 0.377, 'total_s': 24.15, 'mem_after_cleanup_mb': 56.4}
+[21:43:36] spawn clip 7
+[21:43:47] source clip 7
+[stream] {'clip': 7, 'spawn_s': 10.863, 'train_script_s': 13.312, 'cleanup_s': 0.452, 'total_s': 24.628, 'mem_after_cleanup_mb': 56.4}
+[21:44:01] spawn clip 8
+[21:44:12] source clip 8
+[stream] {'clip': 8, 'spawn_s': 10.938, 'train_script_s': 13.092, 'cleanup_s': 0.431, 'total_s': 24.462, 'mem_after_cleanup_mb': 56.4}
+[21:44:27] render frames 0-225
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion8_a0/test/ours_300/videos/0/0_225.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion8_a0/test/ours_300/videos/1/0_225.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion8_a0/test/ours_300/videos/2/0_225.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion8_a0/test/ours_300/videos/3/0_225.mp4
+wrote output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion8_a0/curves/training_curves.png, final_per_clip.png, summary.csv
+[21:46:14] done output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion8_a0 (clips 1-8)

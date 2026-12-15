@@ -1,0 +1,10 @@
+[14:23:39] fast: patch_match max_image_size=800 geom=0 iters=3
+Traceback (most recent call last):
+  File "/data/gs/splatdash/ClipGStream/data/n3dv_densecmp/voxel.py", line 8, in <module>
+    PlyData.read(dst).write(dst)          # step 6 passes it through plyfile (InnerClipDeduplication) the same way
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/gs/splatdash/ClipGStream/.venv/lib/python3.12/site-packages/plyfile.py", line 423, in write
+    elt._write(stream, self.text, self.byte_order)
+  File "/data/gs/splatdash/ClipGStream/.venv/lib/python3.12/site-packages/plyfile.py", line 683, in _write
+    stream.write(self.data.astype(self.dtype(byte_order),
+OSError: [Errno 14] Bad address

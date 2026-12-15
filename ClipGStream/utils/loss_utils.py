@@ -11,6 +11,7 @@
 
 import torch
 import torch.nn.functional as F
+import os
 from torch.autograd import Variable
 from math import exp
 mse_loss = torch.nn.MSELoss(reduction='mean')
@@ -118,3 +119,17 @@ def msssim(rgb, gts):
 #         likelihood_loss = self.mse(pred_c / beta, y_c / beta) / 2 + torch.mean(torch.log(beta))
 
 #         return likelihood_loss
+
+# ---- training-loss SSIM switch (metrics keep using ssim() above) -------------------------------------------------
+# CLIPGS_SSIM=fused: fused-ssim CUDA kernel (Taming 3DGS authors; same 11x11 sigma 1.5 window, C1, C2 and zero
+# padding as _ssim, forward + backward in one kernel each). Default 'torch': the conv2d version above, unchanged.
+_SSIM_MODE = os.environ.get('CLIPGS_SSIM', 'torch')
+if _SSIM_MODE == 'fused':
+    from fused_ssim import fused_ssim as _fused_ssim
+
+
+def train_ssim(img1, img2):
+    """Mean SSIM of a [3,H,W] render vs its ground truth, for the training loss."""
+    if _SSIM_MODE == 'fused':
+        return _fused_ssim(img1.unsqueeze(0), img2.unsqueeze(0), padding="same", train=True)
+    return ssim(img1, img2)[0]

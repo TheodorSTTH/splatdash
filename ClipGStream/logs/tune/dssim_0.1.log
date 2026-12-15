@@ -1,0 +1,14 @@
+[20:24:04] spawn clip 1
+[20:24:08] source clip 1
+[stream] {'clip': 1, 'spawn_s': 4.727, 'train_script_s': 36.476, 'cleanup_s': 0.582, 'total_s': 41.785, 'mem_after_cleanup_mb': 56.4}
+[20:24:45] spawn clip 2
+[20:25:01] source clip 2
+[stream] {'clip': 2, 'spawn_s': 15.748, 'train_script_s': 36.68, 'cleanup_s': 0.57, 'total_s': 52.999, 'mem_after_cleanup_mb': 56.4}
+[20:25:38] spawn clip 3
+[20:25:56] source clip 3
+[stream] {'clip': 3, 'spawn_s': 17.663, 'train_script_s': 34.993, 'cleanup_s': 0.669, 'total_s': 53.325, 'mem_after_cleanup_mb': 56.4}
+[20:26:32] spawn clip 4
+[20:26:43] source clip 4
+[stream] {'clip': 4, 'spawn_s': 11.02, 'train_script_s': 32.946, 'cleanup_s': 0.435, 'total_s': 44.401, 'mem_after_cleanup_mb': 56.4}
+wrote output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-dssim_0.1/curves/training_curves.png, final_per_clip.png, summary.csv
+[20:27:19] done output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-dssim_0.1 (clips 1-4)

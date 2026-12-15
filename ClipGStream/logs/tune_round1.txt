@@ -1,0 +1,13 @@
+base2|
+hash_x5|hash_init_lr=0.001, hash_final_lr=0.00001
+hash_x25|hash_init_lr=0.005, hash_final_lr=0.00005
+hash_x0.3|hash_init_lr=0.00006, hash_final_lr=0.0000006
+feat_x3|feature_lr=0.0225
+feat_x0.3|feature_lr=0.0025
+opa_x3|opacity_lr=0.06
+opa_x0.3|opacity_lr=0.006
+scale_x3|scaling_lr=0.021
+scale_x0.3|scaling_lr=0.0023
+rot_x3|rotation_lr=0.006
+dssim_0.1|lambda_dssim=0.1
+dssim_0.4|lambda_dssim=0.4

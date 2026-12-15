@@ -31,7 +31,8 @@ import torchvision.transforms.functional as tf
 # from lpipsPyTorch import lpips
 import lpips
 from random import randint
-from utils.loss_utils import l1_loss, ssim, LikelihoodLoss, factor_loss
+from utils.loss_utils import l1_loss, ssim, LikelihoodLoss, factor_loss, train_ssim
+from utils.motion_map import weighted_l1
 from gaussian_renderer import prefilter_voxel, render , network_gui
 import sys
 from scene import SourceClipScene, SourceClipGaussianModel, ReferenceClipGaussianModel
@@ -41,6 +42,7 @@ import uuid
 from tqdm import tqdm
 from utils.image_utils import psnr
 from utils.grad_utils import sanitize_grads_
+from utils.res_schedule import from_env as res_schedule_from_env, downscaled_view
 from argparse import ArgumentParser, Namespace
 from arguments import ModelParams, PipelineParams, OptimizationParams,ModelHiddenParams
 import matplotlib.pyplot as plt
@@ -227,7 +229,10 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
         viewpoint_stack = [i for i in train_cams]
         temp_list = copy.deepcopy(viewpoint_stack)
 
-    if opt.dataloader: # 走的是这个
+    CARRY_SCORE = os.environ.get('CLIPGS_CARRY_SCORE', '0') == '1'
+    GPU_IMAGES = os.environ.get('CLIPGS_GPU_IMAGES', '0') == '1'   # utils/gpu_views.py: no DataLoader at all
+    gpu_views = None
+    if opt.dataloader and not GPU_IMAGES: # 走的是这个
         viewpoint_stack = scene.getTrainCameras()
         if opt.custom_sampler is not None:
             sampler = FineSampler(viewpoint_stack)
@@ -263,13 +268,43 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
         cur_clip = frames_start_end[0] // int(opt.clip_size)
 
         viewpoint_stack = scene.getTrainCameras() # 这里感觉可以创建多个Dataset，直接根据id获取就行了
-        viewpoint_stack_loader = DataLoader(viewpoint_stack, batch_size=opt.batch_size,shuffle=True,num_workers=32,collate_fn=list)
-        random_loader = True    # 这个random_loader是用来做什么的？
-        loader = iter(viewpoint_stack_loader)
+        if not GPU_IMAGES:
+            viewpoint_stack_loader = DataLoader(viewpoint_stack, batch_size=opt.batch_size,shuffle=True,num_workers=32,collate_fn=list)
+            random_loader = True    # 这个random_loader是用来做什么的？
+            loader = iter(viewpoint_stack_loader)
 
+        res_sched = res_schedule_from_env(viewpoint_stack)   # None unless CLIPGS_RES is set
+        if res_sched is not None:
+            print(f'[res] clip {cur_clip}: training resolution schedule {res_sched.desc}')
+        if GPU_IMAGES:
+            from utils.gpu_views import GPUViews, schedule_scales
+            gpu_views = GPUViews(viewpoint_stack, schedule_scales(res_sched, per_clip_iter), cur_clip, per_clip_iter)
+            print(f'[gpu-images] clip {cur_clip}: {gpu_views.desc}')
+            _last = int(os.environ.get('CLIPGS_STREAM_LAST', '-1'))
+            if os.environ.get('CLIPGS_PREFETCH', '0') == '1' and cur_clip + 1 <= _last:
+                # utils/gpu_views.py: decode the next clip's training images on the CPU while this clip trains
+                from utils.gpu_views import start_prefetch
+                import copy as _cp
+                _k1, _CS = cur_clip + 1, int(opt.clip_size)
+
+                def _next_clip_dataset(k1=_k1, CS=_CS, ds=_cp.copy(dataset), mp=os.path.abspath(args.model_path)):
+                    from scene.dataset_readers import sceneLoadTypeCallbacks
+                    from scene.spacetime_dataset import FourDGSdataset
+                    d = os.path.join(mp, '_prefetch_ply')             # the reader insists on a ply for the clip
+                    os.makedirs(d, exist_ok=True)
+                    link = os.path.join(d, f'{(k1 * CS) // 10}.ply')
+                    if not os.path.lexists(link):
+                        os.symlink(os.path.join(mp, 'history', 'point', '0.ply'), link)
+                    info = sceneLoadTypeCallbacks['Colmap'](ds.source_path, ds.images, ds.eval, ds.lod, [k1 * CS, (k1 + 1) * CS],
+                                                            downsample=ds.downsample, llffhold=ds.llffhold, ply_path=d)
+                    return FourDGSdataset(info.train_cameras, ds, 'colmap')
+                start_prefetch(_k1, _next_clip_dataset, per_clip_iter)
         for iteration in range(0, per_clip_iter):
             iter_start.record()
-            if  opt.dataloader and not load_in_memory: # 走的这个
+            if gpu_views is not None:
+                view_idx = gpu_views.next_index()
+                viewpoint_cams = [gpu_views.full[view_idx]]
+            elif  opt.dataloader and not load_in_memory: # 走的这个
                 try:
                     viewpoint_cams = next(loader) # 这里其实就是根据iteration 修改一下获取到的viewpoint_stack就行
                 except StopIteration:   # 执行时机是？最后一下？还是倒数第二下？
@@ -283,6 +318,10 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
             gaussians.update_learning_rate(iteration) 
 
             viewpoint_cam = viewpoint_cams[0]   # 我们要先看loader的返回值 知道总共有哪些数据，然后要对齐所有数据
+            if gpu_views is not None:           # CLIPGS_GPU_IMAGES: the pre-scaled view, already on the GPU
+                viewpoint_cam = gpu_views.view(view_idx, res_sched.scale(iteration) if res_sched is not None else 1)
+            elif res_sched is not None:           # CLIPGS_RES (utils/res_schedule.py): lower training resolution early on
+                viewpoint_cam = downscaled_view(viewpoint_cam, res_sched.scale(iteration))
             voxel_visible_mask = prefilter_voxel(viewpoint_cam, gaussians, pipe, background, clip_id=cur_clip)  # 判断是否可见 
             retain_grad = (iteration < opt.update_until and iteration >= 0)
 
@@ -292,13 +331,29 @@ def scene_reconstruction(dataset, hyper, opt,  pipe, testing_iterations, saving_
                     render_pkg["render"], render_pkg["depth_map"], render_pkg["viewspace_points"], render_pkg["visibility_filter"], render_pkg["selection_mask"], \
                         render_pkg["scaling"], render_pkg["neural_opacity"], render_pkg["neural_points"]
 
+            if CARRY_SCORE and render_pkg.get("gs_mask") is not None:
+                # CLIPGS_CARRY_SCORE (lossspawn/spawn.py carry-over): per anchor, summed child opacity over the training
+                # renders since the anchor set last changed (pruning); sync-free. Saved with the clip (train_carry.py).
+                _n_all = voxel_visible_mask.shape[0]
+                if getattr(gaussians, '_carry_acc', None) is None or gaussians._carry_acc.shape[0] != _n_all:
+                    gaussians._carry_acc = torch.zeros(_n_all, device='cuda')
+                _s = render_pkg["neural_opacity"].detach().view(-1, gaussians.n_offsets).clamp(min=0).sum(1)
+                gaussians._carry_acc += torch.zeros_like(gaussians._carry_acc).masked_scatter_(voxel_visible_mask, _s)
             gt_image = viewpoint_cam.original_image.cuda()
             # TODO: 支持可视化图片（这里可视化了图片 然后再空训练几轮（从0开始）看看是不是从0开始训了相当于）
-            Ll1 = l1_loss(image, gt_image)   
+            l1_w = gpu_views.weight(view_idx, res_sched.scale(iteration) if res_sched is not None else 1) if gpu_views is not None else None
+            if l1_w is not None:                # CLIPGS_MOTION_ALPHA (utils/motion_map.py): motion-weighted L1, mean weight 1
+                Ll1 = weighted_l1(image, gt_image, l1_w)
+            else:
+                Ll1 = l1_loss(image, gt_image)   
 
-            ssim_loss = (1.0 - ssim(image, gt_image)[0])  
+            ssim_loss = (1.0 - train_ssim(image, gt_image))   # CLIPGS_SSIM=fused: fused-ssim kernel (utils/loss_utils.py)
 
-            scaling_reg =  scaling.prod(dim=1).mean()    
+            if render_pkg.get("gs_mask") is not None:   # CLIPGS_FAST_NGS: mean over the selected children, as before
+                m = render_pkg["gs_mask"].float()
+                scaling_reg = (scaling.prod(dim=1) * m).sum() / m.sum()
+            else:
+                scaling_reg =  scaling.prod(dim=1).mean()    
             # PIL 2 img
             psnr_ = psnr(image, gt_image).mean().double() 
             

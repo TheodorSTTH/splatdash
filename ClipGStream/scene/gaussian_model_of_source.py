@@ -611,6 +611,14 @@ class SourceClipGaussianModel:
         self._rotation = nn.Parameter(torch.tensor(rots, dtype=torch.float, device="cuda").requires_grad_(True))
         self.dynamic_mask = torch.tensor(dynamic_mask, dtype=torch.bool, device="cuda")
 
+        # Per-clip reference pruning (lossspawn, PRUNE_TARGET): {clip}.refkeep.npy next to the residual file marks
+        # which reference anchors (rows of history/point/0.ply) this clip kept; drop the others for this clip.
+        refkeep = os.path.splitext(path)[0] + '.refkeep.npy'
+        if os.path.exists(refkeep):
+            keep = torch.from_numpy(np.load(refkeep)).bool()
+            slice_reference_anchors(self.referenceClipGaussianModel, keep)
+            print(f'[refkeep] clip {self.clip_id}: {int(keep.sum())} of {keep.shape[0]} reference anchors ({refkeep})')
+
     def load_dynamic_module(self):
         clip_id = self.clip_id
         if self.hash:
@@ -1315,3 +1323,26 @@ class SourceClipGaussianModel:
         return loss_0 + loss_1
     
 
+
+def slice_reference_anchors(ref, keep):
+    """Keep only the reference anchors where keep is True, in place, in a (frozen) ReferenceClipGaussianModel used
+    by one source clip: every per-anchor tensor ([N, ...]) and per-child tensor ([N * n_offsets, ...]) is sliced.
+    The reference model is not optimised in source clips, so there is no optimizer state to slice."""
+    n = ref._anchor.shape[0]
+    assert keep.shape[0] == n, (keep.shape, n)
+    k_dev = {}
+    with torch.no_grad():
+        for name, t in list(vars(ref).items()):
+            if not torch.is_tensor(t) or t.dim() == 0:
+                continue
+            if t.shape[0] == n:
+                m = keep
+            elif t.shape[0] == n * ref.n_offsets:
+                m = keep.repeat_interleave(ref.n_offsets)
+            else:
+                continue
+            m = k_dev.setdefault((t.device, m.shape[0]), m.to(t.device))
+            new = t.detach()[m].clone()
+            if isinstance(t, nn.Parameter):
+                new = nn.Parameter(new, requires_grad=t.requires_grad)
+            setattr(ref, name, new)

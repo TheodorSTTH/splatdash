@@ -234,6 +234,23 @@ def _first(batch):
 VIDEO_RANGE = None
 VIDEO_WRITERS = {}
 METRIC_ROWS = {}
+MOTION_ROWS = {}   # {(name, iteration, view): [[frame, motion_frac, psnr_motion, psnr_static], ...]} with --metrics
+
+
+def motion_rows(r8s, g8s, first_frame):
+    """utils/motion_map.py: PSNR inside / outside the GT motion mask (d > MOTION_TAU) of one camera's clip."""
+    from utils.motion_map import motion_magnitude, MOTION_TAU
+    g = torch.stack(g8s).float().div_(255)
+    r = torch.stack(r8s).float().div_(255)
+    m = (motion_magnitude(g) > MOTION_TAU).float()                     # [T,1,H,W]
+    se = (r - g).pow(2).mean(dim=1, keepdim=True)
+    n_m = m.sum(dim=(1, 2, 3)); n_s = (1 - m).sum(dim=(1, 2, 3))
+    mse_m = (se * m).sum(dim=(1, 2, 3)) / n_m.clamp(min=1)
+    mse_s = (se * (1 - m)).sum(dim=(1, 2, 3)) / n_s.clamp(min=1)
+    frac = n_m / m[0].numel()
+    p_m = torch.where(n_m > 0, 10 * torch.log10(1 / mse_m.clamp(min=1e-10)), torch.full_like(mse_m, float('nan')))
+    p_s = 10 * torch.log10(1 / mse_s.clamp(min=1e-10))
+    return [[first_frame + t, frac[t].item(), p_m[t].item(), p_s[t].item()] for t in range(len(g8s))]
 
 
 def quantize8(img):
@@ -265,6 +282,17 @@ def write_metric_csvs():
             w.writerow(["avg"] + avg)
         print(f"[metrics] {name} view {view}: {len(rows)} frames  PSNR {avg[0]:.4f}  D-SSIM {avg[1]:.5f}  "
               f"MS-DSSIM {avg[2]:.5f}  LPIPS {avg[3]:.5f}  -> {out}")
+    for (name, iteration, view), rows in sorted(MOTION_ROWS.items()):
+        out = os.path.join(args_model_path, name, f"ours_{iteration}", f"{view}_motion.csv")
+        a = np.array(rows, dtype=float)
+        with open(out, "w", newline='') as f:
+            w = csv.writer(f)
+            w.writerow(["frame", "motion_frac", "psnr_motion", "psnr_static"])
+            for r in rows:
+                w.writerow(r)
+            w.writerow(["avg", np.nanmean(a[:, 1]), np.nanmean(a[:, 2]), np.nanmean(a[:, 3])])
+        print(f"[motion] {name} view {view}: moving {np.nanmean(a[:, 1]) * 100:.1f}% of pixels  "
+              f"PSNR moving {np.nanmean(a[:, 2]):.3f}  static {np.nanmean(a[:, 3]):.3f}  -> {out}")
 
 
 def render_set(opt,model_path, name, iteration, views, gaussians, pipeline, background, cam_type, frames_start_end):
@@ -287,6 +315,12 @@ def render_set(opt,model_path, name, iteration, views, gaussians, pipeline, back
         if key not in VIDEO_WRITERS:
             VIDEO_WRITERS[key] = AsyncVideoWriter(os.path.join(base, 'videos', str(render_view_id), f'{vstart}_{vend}.mp4'))
         video = VIDEO_WRITERS[key]
+        gt_video = None   # with --metrics the GT is at hand: also stream it to videos/<view>/gt_<start>_<end>.mp4
+        if RUN['metrics'] and os.environ.get('RENDER_GT_VIDEO', '1') == '1':
+            gkey = key + ('gt',)
+            if gkey not in VIDEO_WRITERS:
+                VIDEO_WRITERS[gkey] = AsyncVideoWriter(os.path.join(base, 'videos', str(render_view_id), f'gt_{vstart}_{vend}.mp4'))
+            gt_video = VIDEO_WRITERS[gkey]
         gt_list, render_list = [], []
         per_view_frames = frames_start_end[1] - frames_start_end[0]
         start_frame = render_view_id * per_view_frames
@@ -297,6 +331,7 @@ def render_set(opt,model_path, name, iteration, views, gaussians, pipeline, back
         # processes, as training does, so that overlaps with rendering instead of serialising with it.
         loader = DataLoader(views[start_frame:end_frame], batch_size=1, shuffle=False, num_workers=RENDER_WORKERS,
                             collate_fn=_first, prefetch_factor=4 if RENDER_WORKERS else None)
+        motion_buf = None
         for idx, view in enumerate(tqdm(loader, desc=f"Rendering view {render_view_id}")):
             clip_id = idx // clip_size
             voxel_visible_mask = prefilter_voxel(view, gaussians, pipeline, background, clip_id=clip_id)
@@ -311,11 +346,22 @@ def render_set(opt,model_path, name, iteration, views, gaussians, pipeline, back
                     gt  = view['image']
                 gt = gt.cuda()
                 if RUN['metrics']:
-                    METRIC_ROWS.setdefault(key, []).append(frame_metrics(r8, quantize8(gt)))
+                    g8 = quantize8(gt)
+                    if gt_video is not None:
+                        gt_video.append(g8.permute(1, 2, 0).contiguous().cpu().numpy())
+                    METRIC_ROWS.setdefault(key, []).append(frame_metrics(r8, g8))
+                    if motion_buf and motion_buf[0] != clip_id:
+                        MOTION_ROWS.setdefault(key, []).extend(motion_rows(motion_buf[1], motion_buf[2], motion_buf[3]))
+                        motion_buf = None
+                    if not motion_buf:
+                        motion_buf = (clip_id, [], [], global_start_frames + idx)
+                    motion_buf[1].append(r8); motion_buf[2].append(g8)
                 if RUN['save_png']:
                     gt_list.append(gt)
             if RUN['save_png']:
                 render_list.append(rendering)
+        if motion_buf:
+            MOTION_ROWS.setdefault(key, []).extend(motion_rows(motion_buf[1], motion_buf[2], motion_buf[3]))
         print(f"view {render_view_id}: {end_frame - start_frame} frames in {time() - t0:.2f} s")
 
         if RUN['save_png']:
