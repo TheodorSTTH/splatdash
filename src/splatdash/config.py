@@ -14,6 +14,7 @@ PAPER_STEPS = 30_000  # schedules below are given for a run of this length and s
 class TrainConfig:
     scene: str = "poster"
     data_dir: Path = Path("data")
+    scene_dir: Path | None = None  # a local nerfstudio folder; overrides `scene` (no download)
     output_dir: Path | None = None  # default: runs/<scene>-<timestamp>
     device: str = "auto"  # "auto", "cpu" or "cuda"
     downscale: int | None = None  # 1, 2, 4 or 8; default 2 on CUDA, 8 on CPU

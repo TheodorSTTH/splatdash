@@ -16,7 +16,7 @@ from gsplat.strategy.ops import reset_opa
 from tqdm import tqdm
 
 from splatdash.config import TrainConfig, resolve_device
-from splatdash.data import Scene, load_scene
+from splatdash.data import Scene, load_nerfstudio, load_scene
 from splatdash.io import save_checkpoint, save_ply
 from splatdash.losses import psnr, splat_loss, ssim
 from splatdash.model import GaussianModel
@@ -60,7 +60,9 @@ class Trainer:
         self.cfg = cfg = cfg.resolve(self.device)
         torch.manual_seed(cfg.seed)
 
-        if scene is None:
+        if scene is None and cfg.scene_dir is not None:
+            scene = load_nerfstudio(cfg.scene_dir, cfg.downscale)
+        elif scene is None:
             scene = load_scene(cfg.scene, cfg.data_dir, cfg.downscale)
         self.scene_scale = scene.scene_scale()
         train_set, test_set = scene.split(cfg.test_every)
