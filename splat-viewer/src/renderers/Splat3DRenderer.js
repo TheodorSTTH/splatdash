@@ -116,8 +116,9 @@ export class Splat3DRenderer {
   /**
    * Apply one decoded update message (see networking/protocol.js): changes fields of
    * existing Gaussians in place and appends new ones, without rebuilding the mesh.
+   * `fitCamera: false` keeps the camera where it is when a message resets the scene.
    */
-  applyUpdate(update) {
+  applyUpdate(update, { fitCamera = true } = {}) {
     if (!this.state) {
       this.clear();
       this.state = new GaussianState(Math.max(update.count, 1024));
@@ -143,7 +144,7 @@ export class Splat3DRenderer {
     this.packed.needsUpdate = true;
     this.mesh.updateVersion();
 
-    if (firstFill && update.fields.position) {
+    if (fitCamera && firstFill && update.fields.position) {
       const b = this.state.bounds();
       if (b) {
         this.bounds = { center: new THREE.Vector3(...b.center), radius: b.radius };
