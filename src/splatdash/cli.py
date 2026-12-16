@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     dyn.add_argument("--ticks", required=True, help="frames, start:stop:step (e.g. 85:236:2) or a comma list")
     dyn.add_argument("--output-dir", type=Path, required=True)
     dyn.add_argument("--downscale", type=int, choices=[1, 2, 4, 8], default=8)
+    dyn.add_argument("--device", default="cpu", choices=["cpu", "cuda"], help="default: %(default)s")
     dyn.add_argument("--first-steps", type=int, default=600, help="steps on the first frame (default: %(default)s)")
     dyn.add_argument("--frame-steps", type=int, default=40, help="steps per later frame (default: %(default)s)")
     dyn.add_argument("--fps", type=int, default=15, help="playback rate written to sequence.gsq (default: %(default)s)")
@@ -81,7 +82,7 @@ def main(argv: list[str] | None = None) -> None:
 
         cfg = DynamicConfig(
             take_dir=args.take_dir, background=args.background, output_dir=args.output_dir,
-            ticks=parse_ticks(args.ticks), downscale=args.downscale,
+            ticks=parse_ticks(args.ticks), downscale=args.downscale, device=args.device,
             first_steps=args.first_steps, frame_steps=args.frame_steps,
         )
         out = run4d(cfg)

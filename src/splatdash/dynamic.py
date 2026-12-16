@@ -272,6 +272,9 @@ class DynamicTrainer:
             loss.backward()
             opt.step()
             opt.zero_grad(set_to_none=True)
+            if steps >= 200 and (step + 1) % 100 == 0:  # long fits (the first frame): show progress
+                print(f"    step {step + 1}/{steps}: photo loss {float(photo):.4f}, "
+                      f"{(time.perf_counter() - start) / (step + 1):.2f} s/step", flush=True)
         entry = {"tick": self.take.ticks[ti], "steps": steps, "photo_loss": float(photo),
                  "seconds": time.perf_counter() - start, "gaussians": len(self.obj)}
         self.log.append(entry)
