@@ -62,3 +62,17 @@ def test_sequence_sends_background_once_then_only_changes(tmp_path):
     assert list(second["fields"]) == ["position"]
     assert second["indices"].tolist() == [20, 21, 22]  # offset by the background
     np.testing.assert_allclose(second["fields"]["position"], obj.means[:3].detach().numpy(), atol=1e-6)
+
+
+def test_rigid_pose_moves_means_and_rotations_together():
+    from splatdash.dynamic import _Posed, quat_to_matrix, rotvec_to_quat
+
+    q = rotvec_to_quat(torch.tensor([0.0, 0.0, math.pi / 2]))  # 90° about z
+    torch.testing.assert_close(quat_to_matrix(q) @ torch.tensor([1.0, 0.0, 0.0]), torch.tensor([0.0, 1.0, 0.0]))
+
+    base = _model(torch.tensor([[1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 0.0, 1.0]]))
+    posed = _Posed(base, torch.zeros(3), torch.tensor([0.0, 0.0, math.pi / 2]), torch.tensor([0.0, 0.0, 1.0]))
+    torch.testing.assert_close(posed.means[0], torch.tensor([0.0, 1.0, 1.0]))
+    # a Gaussian's own rotation turns with the body: identity becomes the pose's rotation
+    torch.testing.assert_close(posed.quats[0], q)
+    assert torch.allclose(rotvec_to_quat(torch.zeros(3)), torch.tensor([1.0, 0, 0, 0]))

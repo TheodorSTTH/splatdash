@@ -6,13 +6,17 @@ The simple approach from *Dynamic 3D Gaussians* (Luiten et al. 2024) / *3DGStrea
    It stays frozen.
 2. The object is initialised at the first frame from the visual hull of the take's masks (the sparse COLMAP
    cloud has almost no points on it), then fitted to that frame's images.
-3. Every later frame starts from the previous one (plus its velocity) and only moves the object's Gaussians a
-   few dozen steps: positions and rotations, with small colour/opacity tweaks. No densification, so a Gaussian
-   keeps its index for the whole sequence and the browser only needs per-frame updates.
+3. Every later frame starts from the previous one and is fitted in a few dozen steps. No densification, so a
+   Gaussian keeps its index for the whole sequence and the browser only needs per-frame updates.
+   - `motion="rigid"` (default): the object moves as one rigid body, so a frame is 6 numbers (rotation +
+     translation of the first frame's Gaussians), started from the previous pose plus its velocity. Stable
+     with only 4 cameras on one side of the scene.
+   - `motion="free"`: every Gaussian moves on its own (positions, rotations, small colour/opacity changes),
+     with a local-rigidity loss (distances to each Gaussian's nearest neighbours at the first frame stay
+     the same). For non-rigid objects; with our 4 cameras it drifts within a few frames.
 
-Losses per frame: the photometric 3DGS loss on the 4 views, a local-rigidity loss (distances to each
-Gaussian's nearest neighbours at the first frame stay the same) and a mask loss (the object may not cover
-pixels outside the take's masks).
+Losses per frame: the photometric 3DGS loss on the 4 views and a mask loss (the object may not cover pixels
+outside the take's masks).
 
 Output (`<out>/`): `background.ply` and `frames/frame_<tick>.ply` (object only, same Gaussians in the same
 order every frame), standard 3DGS layout; `sequence.py` packs them for the browser.
@@ -58,17 +62,23 @@ class DynamicConfig:
     min_views: int = 2  # a voxel must project into at least this many images
     max_object_gaussians: int = 12_000
 
+    motion: str = "rigid"  # "rigid" or "free", see the module docstring
+
     # first frame
     first_steps: int = 600
     # every later frame
     frame_steps: int = 40
-    lr_means: float = 5e-4  # metres per step (Adam), roughly
+    lr_rotation: float = 0.01  # rigid: radians per step (Adam), decayed to 10 % within a frame
+    lr_translation: float = 0.002  # rigid: metres per step
+    lr_means: float = 5e-4  # free: metres per step (Adam), roughly
     lr_quats: float = 2e-3
     lr_colors: float = 5e-4
     lr_opacities: float = 5e-3
     rigidity_weight: float = 2.0
     rigidity_k: int = 8
     mask_weight: float = 0.2
+
+    reuse_first_frame: bool = False  # take <output>/frames/frame_<first tick>.ply from an earlier run
 
     extra: dict = field(default_factory=dict)
 
@@ -220,21 +230,50 @@ class DynamicTrainer:
         z0, z1 = self.cfg.hull_z
         return torch.tensor([[lo[0], lo[1], z0], [hi[0], hi[1], z1]])
 
-    def fit_first_frame(self) -> None:
+    def fit_first_frame(self, fitted: GaussianModel | None = None) -> None:
+        """Fit the object to the first frame, or take an already fitted one (e.g. from an earlier run)."""
         cfg = self.cfg
-        opt = self._optimizer(all_params=True)
-        self._fit(0, cfg.first_steps, opt, rigidity=False)
+        if fitted is not None:
+            self.obj = fitted.to(self.dev)
+        else:
+            opt = self._optimizer(all_params=True)
+            self._fit(0, cfg.first_steps, opt, rigidity=False)
         self._prune(min_opacity=0.02)
         self._rigidity_setup()
+        self.center = self.obj.means.detach().mean(0)
+        self.rotvec = torch.zeros(3, device=self.dev, requires_grad=True)
+        self.trans = torch.zeros(3, device=self.dev, requires_grad=True)
+        self.poses = [(self.rotvec.detach().clone(), self.trans.detach().clone())]
 
     # --- later frames -----------------------------------------------------------------------------------------
 
-    def fit_frame(self, ti: int, prev_means: Tensor | None) -> None:
-        if prev_means is not None:  # constant-velocity guess
-            with torch.no_grad():
-                velocity = self.obj.params["means"] - prev_means
-                self.obj.params["means"] += velocity
-        self._fit(ti, self.cfg.frame_steps, self.frame_opt, rigidity=True)
+    def fit_frame(self, ti: int) -> None:
+        if self.cfg.motion == "free":
+            self._fit(ti, self.cfg.frame_steps, self.frame_opt, rigidity=True)
+            return
+        with torch.no_grad():  # constant-velocity guess from the last two poses
+            if len(self.poses) >= 2:
+                (r1, t1), (r0, t0) = self.poses[-1], self.poses[-2]
+                self.rotvec += r1 - r0
+                self.trans += t1 - t0
+        opt = torch.optim.Adam([{"params": [self.rotvec], "lr": self.cfg.lr_rotation},
+                                {"params": [self.trans], "lr": self.cfg.lr_translation}])
+        steps = self.cfg.frame_steps
+        sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda k: 1 - 0.9 * k / max(steps - 1, 1))
+        self._fit(ti, steps, opt, rigidity=False, scheduler=sched)
+        self.poses.append((self.rotvec.detach().clone(), self.trans.detach().clone()))
+
+    def current(self) -> GaussianModel:
+        """The object at the current frame, as a plain (detached) model."""
+        obj = self._object()
+        params = {k: v.detach().clone() for k, v in self.obj.params.items()}
+        params["means"], params["quats"] = obj.means.detach().clone(), obj.quats.detach().clone()
+        return GaussianModel(params, 0)
+
+    def _object(self):
+        if self.cfg.motion == "rigid" and hasattr(self, "rotvec"):
+            return _Posed(self.obj, self.center, self.rotvec, self.trans)
+        return self.obj
 
     # --- shared -----------------------------------------------------------------------------------------------
 
@@ -250,7 +289,7 @@ class DynamicTrainer:
             groups.append({"params": [p["scales"]], "lr": 5e-3})
         return torch.optim.Adam(groups, eps=1e-15)
 
-    def _fit(self, ti: int, steps: int, opt: torch.optim.Optimizer, rigidity: bool) -> dict:
+    def _fit(self, ti: int, steps: int, opt: torch.optim.Optimizer, rigidity: bool, scheduler=None) -> dict:
         cfg = self.cfg
         images = self.take.images[ti].to(self.dev).float() / 255
         masks = self.take.masks[ti].to(self.dev).float()
@@ -259,12 +298,13 @@ class DynamicTrainer:
         start = time.perf_counter()
         for step in range(steps):
             c = step % n_cams
-            model = Combined(self.background, self.obj)
+            obj = self._object()
+            model = Combined(self.background, obj)
             pred, _ = render(model, self.viewmats[c : c + 1], self.Ks[c : c + 1], self.take.width, self.take.height)
             loss = splat_loss(pred, images[c : c + 1])
             photo = loss.detach()
             if cfg.mask_weight > 0:  # the object may not cover pixels outside the mask
-                alpha, _ = render(_Silhouette(self.obj, white), self.viewmats[c : c + 1], self.Ks[c : c + 1],
+                alpha, _ = render(_Silhouette(obj, white), self.viewmats[c : c + 1], self.Ks[c : c + 1],
                                   self.take.width, self.take.height)
                 loss = loss + cfg.mask_weight * (alpha[0, ..., 0] * (1 - masks[c])).mean()
             if rigidity:
@@ -272,6 +312,8 @@ class DynamicTrainer:
             loss.backward()
             opt.step()
             opt.zero_grad(set_to_none=True)
+            if scheduler is not None:
+                scheduler.step()
             if steps >= 200 and (step + 1) % 100 == 0:  # long fits (the first frame): show progress
                 print(f"    step {step + 1}/{steps}: photo loss {float(photo):.4f}, "
                       f"{(time.perf_counter() - start) / (step + 1):.2f} s/step", flush=True)
@@ -310,8 +352,51 @@ class _Silhouette:
 
     def __getattr__(self, name):
         if name == "sh":
-            return self.white.expand(len(self.obj), 1, 3)
+            return self.white.expand(len(self.obj.means), 1, 3)
         return getattr(self.obj, name)
+
+
+class _Posed:
+    """The first frame's object Gaussians moved by one rigid transform (rotation vector + translation)."""
+
+    def __init__(self, base: GaussianModel, center: Tensor, rotvec: Tensor, trans: Tensor):
+        self.base, self.sh_degree = base, 0
+        q = rotvec_to_quat(rotvec)
+        self.means = (base.means - center) @ quat_to_matrix(q).T + center + trans
+        self.quats = quat_multiply(q.expand(len(base), 4), base.quats)
+
+    def __getattr__(self, name):
+        return getattr(self.base, name)
+
+    def __len__(self) -> int:
+        return len(self.base)
+
+
+def rotvec_to_quat(r: Tensor) -> Tensor:
+    """Axis-angle (3,) -> unit quaternion (w, x, y, z); differentiable at 0."""
+    theta = torch.sqrt((r * r).sum() + 1e-12)
+    return torch.cat([torch.cos(theta / 2)[None], r * (torch.sin(theta / 2) / theta)])
+
+
+def quat_to_matrix(q: Tensor) -> Tensor:
+    w, x, y, z = q
+    return torch.stack([
+        torch.stack([1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)]),
+        torch.stack([2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)]),
+        torch.stack([2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]),
+    ])
+
+
+def quat_multiply(a: Tensor, b: Tensor) -> Tensor:
+    """Hamilton product of (N, 4) wxyz quaternions: rotate by b, then by a."""
+    aw, ax, ay, az = a.unbind(-1)
+    bw, bx, by, bz = b.unbind(-1)
+    return torch.stack([
+        aw * bw - ax * bx - ay * by - az * bz,
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+    ], -1)
 
 
 def _sh0_only(model: GaussianModel) -> GaussianModel:
@@ -329,18 +414,23 @@ def run(cfg: DynamicConfig, log=print) -> Path:
     trainer = DynamicTrainer(cfg, take, load_ply(cfg.background))
     save_ply(out / "background.ply", trainer.background)
 
-    trainer.init_object()
-    log(f"visual hull at tick {take.ticks[0]}: {trainer.hull_size} Gaussians; fitting the first frame ...")
-    trainer.fit_first_frame()
-    log(f"  {trainer.log[-1]}")
-    save_ply(out / "frames" / f"frame_{take.ticks[0]:05d}.ply", trainer.obj)
+    first = out / "frames" / f"frame_{take.ticks[0]:05d}.ply"
+    if cfg.reuse_first_frame and first.exists():
+        log(f"reusing the fitted first frame {first}")
+        trainer.fit_first_frame(load_ply(first))
+    else:
+        trainer.init_object()
+        log(f"visual hull at tick {take.ticks[0]}: {trainer.hull_size} Gaussians; fitting the first frame ...")
+        trainer.fit_first_frame()
+        log(f"  {trainer.log[-1]}")
+    for stale in (out / "frames").glob("frame_*.ply"):  # from an earlier run with other ticks or settings
+        if stale != first:
+            stale.unlink()
+    save_ply(first, trainer.current())
 
-    prev = None
     for ti in range(1, len(take.ticks)):
-        current = trainer.obj.params["means"].detach().clone()
-        trainer.fit_frame(ti, prev)
-        prev = current
-        save_ply(out / "frames" / f"frame_{take.ticks[ti]:05d}.ply", trainer.obj)
+        trainer.fit_frame(ti)
+        save_ply(out / "frames" / f"frame_{take.ticks[ti]:05d}.ply", trainer.current())
         e = trainer.log[-1]
         log(f"  tick {e['tick']}: photo loss {e['photo_loss']:.4f}, {e['seconds']:.1f} s")
     (out / "log.json").write_text(json.dumps(trainer.log, indent=2))

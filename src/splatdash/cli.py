@@ -35,6 +35,10 @@ def build_parser() -> argparse.ArgumentParser:
     dyn.add_argument("--device", default="cpu", choices=["cpu", "cuda"], help="default: %(default)s")
     dyn.add_argument("--first-steps", type=int, default=600, help="steps on the first frame (default: %(default)s)")
     dyn.add_argument("--frame-steps", type=int, default=40, help="steps per later frame (default: %(default)s)")
+    dyn.add_argument("--motion", choices=["rigid", "free"], default="rigid",
+                     help="rigid: one rotation + translation per frame (default); free: every Gaussian moves")
+    dyn.add_argument("--reuse-first-frame", action="store_true",
+                     help="keep <output-dir>/frames/frame_<first tick>.ply from an earlier run instead of refitting it")
     dyn.add_argument("--fps", type=int, default=15, help="playback rate written to sequence.gsq (default: %(default)s)")
 
     pk = commands.add_parser("pack", help="pack <run>/frames/*.ply (+ background.ply) into a .gsq for the viewer")
@@ -84,6 +88,7 @@ def main(argv: list[str] | None = None) -> None:
             take_dir=args.take_dir, background=args.background, output_dir=args.output_dir,
             ticks=parse_ticks(args.ticks), downscale=args.downscale, device=args.device,
             first_steps=args.first_steps, frame_steps=args.frame_steps,
+            motion=args.motion, reuse_first_frame=args.reuse_first_frame,
         )
         out = run4d(cfg)
         _pack(out, None, args.fps)
