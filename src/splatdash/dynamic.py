@@ -35,7 +35,7 @@ from torch import Tensor
 from splatdash.data import load_nerfstudio
 from splatdash.io import load_ply, save_ply
 from splatdash.losses import splat_loss
-from splatdash.model import GaussianModel
+from splatdash.model import GaussianModel, drop_nonfinite
 from splatdash.render import render
 from splatdash.sh import rgb_to_sh
 
@@ -312,7 +312,7 @@ class _Silhouette:
 
 
 def _sh0_only(model: GaussianModel) -> GaussianModel:
-    p = model.raw_state()
+    p = drop_nonfinite(model).raw_state()
     p["shN"] = p["shN"][:, :0]
     return GaussianModel(p, 0)
 

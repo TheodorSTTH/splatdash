@@ -19,7 +19,7 @@ from splatdash.config import TrainConfig, resolve_device
 from splatdash.data import Scene, load_nerfstudio, load_scene
 from splatdash.io import save_checkpoint, save_ply
 from splatdash.losses import psnr, splat_loss, ssim
-from splatdash.model import GaussianModel
+from splatdash.model import GaussianModel, drop_nonfinite
 from splatdash.render import render
 
 
@@ -195,7 +195,7 @@ def run(cfg: TrainConfig, scene: Scene | None = None) -> tuple[Path, dict]:
     metrics["seconds_per_step"] = trainer.seconds_per_step
     metrics["device"] = str(trainer.device)
 
-    save_ply(out / "point_cloud.ply", trainer.model)
+    save_ply(out / "point_cloud.ply", drop_nonfinite(trainer.model))
     save_checkpoint(out / "checkpoint.pt", trainer.model, trainer.step, cfg.to_dict())
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2))
     return out, metrics
