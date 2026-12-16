@@ -47,3 +47,15 @@ def test_rejects_inconsistent_sh():
     model = GaussianModel.from_point_cloud(torch.randn(10, 3), torch.rand(10, 3), sh_degree=1)
     with pytest.raises(ValueError):
         GaussianModel(model.raw_state(), sh_degree=3)
+
+
+def test_drop_nonfinite_removes_broken_gaussians():
+    from splatdash.model import drop_nonfinite
+
+    model = GaussianModel.from_point_cloud(torch.randn(5, 3), torch.rand(5, 3), sh_degree=0)
+    with torch.no_grad():
+        model.params["means"][1, 0] = float("nan")
+        model.params["scales"][3, 2] = float("inf")
+    clean = drop_nonfinite(model)
+    assert len(clean) == 3
+    assert torch.equal(clean.means, model.means[[0, 2, 4]])

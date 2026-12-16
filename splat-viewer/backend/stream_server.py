@@ -13,6 +13,11 @@ Sends binary Gaussian updates (format: src/splatdash/stream.py) over a WebSocket
     uv run python splat-viewer/backend/stream_server.py --ply runs/x/model.ply
     uv run python splat-viewer/backend/stream_server.py --ply data/20261213/scenes/static/sparse_pc.ply
 
+With `--sequence`, it instead replays a recorded 4D sequence (`uv run splatdash pack`, .gsq) in a loop,
+which is what a live 4D server would send:
+
+    uv run python splat-viewer/backend/stream_server.py --sequence runs/take_02_4d/sequence.gsq
+
 `--ply` takes a trained 3DGS .ply or a plain xyz+rgb point cloud (e.g. COLMAP's sparse_pc.ply).
 Scenes are treated as z-up, like our captured data.
 """
@@ -28,6 +33,7 @@ from pathlib import Path
 import numpy as np
 from websockets.asyncio.server import serve
 
+from splatdash.sequence import read_sequence
 from splatdash.stream import encode_update
 
 UP = np.array([0.0, 0.0, 1.0])
@@ -217,12 +223,36 @@ class Animation:
 async def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ply", type=Path, help="3DGS .ply or xyz+rgb point cloud (default: stick figure)")
-    parser.add_argument("--fps", type=float, default=30)
+    parser.add_argument("--sequence", type=Path, help="replay a recorded .gsq sequence instead of the mock animation")
+    parser.add_argument("--fps", type=float, default=None, help="default: 30, or the sequence's own rate")
     parser.add_argument("--max-new", type=int, default=3000, help="Gaussians to add before resetting")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
 
+    if args.sequence:
+        seq_fps, messages = read_sequence(args.sequence)
+        fps = args.fps or seq_fps
+        print(f"Sequence: {len(messages)} frames at {fps} fps ({args.sequence})")
+
+        async def replay(websocket):
+            print("Browser connected")
+            start, sent = time.perf_counter(), 0
+            try:
+                while True:  # message 0 resets the scene, so every loop starts clean
+                    for message in messages:
+                        await asyncio.sleep(max(0.0, start + sent / fps - time.perf_counter()))
+                        await websocket.send(message)
+                        sent += 1
+            except Exception as error:  # noqa: BLE001 - a closed tab is the normal way out
+                print(f"Browser disconnected: {error}")
+
+        async with serve(replay, args.host, args.port, max_size=None):
+            print(f"WebSocket server: ws://{args.host}:{args.port}")
+            await asyncio.Future()
+        return
+
+    args.fps = args.fps or 30
     scene = load_scene(args.ply) if args.ply else stick_figure()
     print(f"Scene: {len(scene['position']):,} Gaussians ({args.ply or 'stick figure'})")
 

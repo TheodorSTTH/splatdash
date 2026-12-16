@@ -91,6 +91,15 @@ class GaussianModel(nn.Module):
         return {name: p.detach().clone() for name, p in self.params.items()}
 
 
+def drop_nonfinite(model: GaussianModel) -> GaussianModel:
+    """A copy without Gaussians that have NaN/inf parameters (rare, but one breaks bounds and viewers)."""
+    p = model.raw_state()
+    ok = torch.ones(len(model), dtype=torch.bool, device=p["means"].device)
+    for v in p.values():
+        ok &= torch.isfinite(v.reshape(len(v), -1)).all(dim=1)
+    return GaussianModel({k: v[ok] for k, v in p.items()}, model.sh_degree)
+
+
 def knn_mean_distance(points: Tensor, k: int = 3, chunk: int = 4096) -> Tensor:
     """Mean distance from each point to its k nearest other points, computed in chunks."""
     if len(points) <= k:

@@ -13,6 +13,7 @@
           <option value="3d">Static 3DGS</option>
           <option value="2d">Static 2DGS</option>
           <option value="live">Live 3DGS</option>
+          <option value="playback">4D playback</option>
         </select>
         <input id="scene-url" value="/scene.ply" />
         <button id="load-scene">Load scene</button>
@@ -20,6 +21,14 @@
       </header>
 
       <main id="viewport"></main>
+
+      <div id="playback" hidden>
+        <button id="play-pause">Play</button>
+        <input id="frame-slider" type="range" min="0" max="0" value="0" />
+        <span id="frame-label">--</span>
+        <label>fps <input id="fps" type="number" min="1" max="60" value="15" /></label>
+        <label><input id="loop" type="checkbox" checked /> loop</label>
+      </div>
 
       <footer>
         <span id="status">Starting...</span>
