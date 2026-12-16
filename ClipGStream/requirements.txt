@@ -1,0 +1,20 @@
+mmcv==1.6.0
+einops
+wandb
+lpips
+laspy
+torchmetrics
+jaxtyping
+lightning
+numpy==1.26.0
+opencv-python>=4.8,<4.13
+scipy>=1.10,<1.14
+pytorch-msssim
+imageio[ffmpeg]
+
+# --find-links https://data.pyg.org/whl/torch-2.2.0+cu118.html
+# torch_scatter==2.1.2 -f https://data.pyg.org/whl/torch-2.2.0+cu118.html
+
+# # 需先 conda 装好 pytorch，再装下面两个 submodule
+# submodules/diff-gaussian-rasterization
+# submodules/simple-knn

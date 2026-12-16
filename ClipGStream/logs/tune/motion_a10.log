@@ -1,0 +1,19 @@
+[21:33:12] spawn clip 1
+[21:33:16] source clip 1
+[stream] {'clip': 1, 'spawn_s': 4.093, 'train_script_s': 17.521, 'cleanup_s': 0.322, 'total_s': 21.936, 'mem_after_cleanup_mb': 56.4}
+[21:33:34] spawn clip 2
+[21:33:44] source clip 2
+[stream] {'clip': 2, 'spawn_s': 9.707, 'train_script_s': 13.58, 'cleanup_s': 0.387, 'total_s': 23.673, 'mem_after_cleanup_mb': 56.4}
+[21:33:57] spawn clip 3
+[21:34:08] source clip 3
+[stream] {'clip': 3, 'spawn_s': 10.166, 'train_script_s': 13.752, 'cleanup_s': 0.4, 'total_s': 24.318, 'mem_after_cleanup_mb': 56.4}
+[21:34:22] spawn clip 4
+[21:34:32] source clip 4
+[stream] {'clip': 4, 'spawn_s': 10.286, 'train_script_s': 13.65, 'cleanup_s': 0.365, 'total_s': 24.302, 'mem_after_cleanup_mb': 56.4}
+[21:34:48] render frames 0-125
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_a10/test/ours_300/videos/0/0_125.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_a10/test/ours_300/videos/1/0_125.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_a10/test/ours_300/videos/2/0_125.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_a10/test/ours_300/videos/3/0_125.mp4
+wrote output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_a10/curves/training_curves.png, final_per_clip.png, summary.csv
+[21:35:50] done output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_a10 (clips 1-4)

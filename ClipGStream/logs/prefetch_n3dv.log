@@ -1,0 +1,26 @@
+[00:19:13] spawn clip 1
+[00:19:14] source clip 1
+[stream] {'clip': 1, 'spawn_s': 0.792, 'train_script_s': 15.856, 'cleanup_s': 0.269, 'total_s': 16.917, 'mem_after_cleanup_mb': 56.7}
+[00:19:30] spawn clip 2
+[00:19:31] source clip 2
+[stream] {'clip': 2, 'spawn_s': 0.376, 'train_script_s': 11.948, 'cleanup_s': 0.229, 'total_s': 12.553, 'mem_after_cleanup_mb': 56.7}
+[00:19:43] spawn clip 3
+[00:19:43] source clip 3
+[stream] {'clip': 3, 'spawn_s': 0.302, 'train_script_s': 11.355, 'cleanup_s': 0.241, 'total_s': 11.897, 'mem_after_cleanup_mb': 56.7}
+[00:19:55] spawn clip 4
+[00:19:55] source clip 4
+[stream] {'clip': 4, 'spawn_s': 0.369, 'train_script_s': 11.944, 'cleanup_s': 0.242, 'total_s': 12.554, 'mem_after_cleanup_mb': 56.7}
+[00:20:07] spawn clip 5
+[00:20:08] source clip 5
+[stream] {'clip': 5, 'spawn_s': 0.366, 'train_script_s': 10.993, 'cleanup_s': 0.252, 'total_s': 11.611, 'mem_after_cleanup_mb': 56.7}
+[00:20:20] render frames 0-150
+output/n3dv_ls-track-N30000-r0.5-warmgrid-it300-motion_a30-6s-prefetch/test/ours_300/videos/0/0_150.mp4
+output/n3dv_ls-track-N30000-r0.5-warmgrid-it300-motion_a30-6s-prefetch/test/ours_300/videos/0/gt_0_150.mp4
+output/n3dv_ls-track-N30000-r0.5-warmgrid-it300-motion_a30-6s-prefetch/test/ours_300/videos/1/0_150.mp4
+output/n3dv_ls-track-N30000-r0.5-warmgrid-it300-motion_a30-6s-prefetch/test/ours_300/videos/1/gt_0_150.mp4
+output/n3dv_ls-track-N30000-r0.5-warmgrid-it300-motion_a30-6s-prefetch/test/ours_300/videos/2/0_150.mp4
+output/n3dv_ls-track-N30000-r0.5-warmgrid-it300-motion_a30-6s-prefetch/test/ours_300/videos/2/gt_0_150.mp4
+output/n3dv_ls-track-N30000-r0.5-warmgrid-it300-motion_a30-6s-prefetch/test/ours_300/videos/3/0_150.mp4
+output/n3dv_ls-track-N30000-r0.5-warmgrid-it300-motion_a30-6s-prefetch/test/ours_300/videos/3/gt_0_150.mp4
+wrote output/n3dv_ls-track-N30000-r0.5-warmgrid-it300-motion_a30-6s-prefetch/curves/training_curves.png, final_per_clip.png, summary.csv
+[00:21:34] done output/n3dv_ls-track-N30000-r0.5-warmgrid-it300-motion_a30-6s-prefetch (clips 1-5)
