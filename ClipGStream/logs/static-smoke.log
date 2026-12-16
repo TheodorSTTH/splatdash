@@ -1,0 +1,9 @@
+[05:10:13] spawn clip 1
+[05:10:14] source clip 1
+[stream] {'clip': 1, 'spawn_s': 0.787, 'train_script_s': 3.484, 'cleanup_s': 0.209, 'total_s': 4.479, 'mem_after_cleanup_mb': 240.2, 'phases_s': {'spawn': 0.787, 'imports': 0.348, 'codesave': 0.072, 'config': 0.012, 'logger': 0.002, 'args': 0.023, 'models': 0.0, 'scene': 0.152, 'training_setup': 0.015, 'gpu_views': 0.983, 'views': 0.0, 'iterations': 1.856, 'save': 0.021, 'gc': 0.209, 'empty_cache': 0.0}}
+[05:10:18] spawn clip 2
+[05:10:18] source clip 2
+[stream] {'clip': 2, 'spawn_s': 0.055, 'train_script_s': 1.804, 'cleanup_s': 0.012, 'total_s': 1.871, 'mem_after_cleanup_mb': 288.3, 'phases_s': {'spawn': 0.055, 'imports': 0.005, 'codesave': 0.001, 'config': 0.003, 'logger': 0.002, 'args': 0.02, 'models': 0.0, 'scene': 0.142, 'training_setup': 0.002, 'gpu_views': 0.094, 'views': 0.0, 'iterations': 1.522, 'save': 0.013, 'gc': 0.012, 'empty_cache': 0.0}}
+[stream] background checkpoint writes finished (0.01 s wait)
+wrote output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-smoke/curves/training_curves.png, final_per_clip.png, summary.csv
+[05:10:21] done output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-smoke (clips 1-2)

@@ -1,0 +1,8 @@
+[23:00:57] stereo
+[23:02:19] stereo + fusion 82 s
+/data/gs/splatdash/ClipGStream/data/vru_gz_densecmp/fast/stereo/fused.ply: fused 226025 -> voxel 0.012 213660
+[23:02:21] clip 0 points 213660 -> ratio 6
+[23:02:21] clip 0
+[23:04:39] clips 1-8, motion alpha 0
+[23:12:01] clips 1-8, motion alpha 30
+[23:19:29] GZ QUEUE DONE

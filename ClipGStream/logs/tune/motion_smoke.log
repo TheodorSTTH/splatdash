@@ -1,0 +1,10 @@
+[21:27:17] spawn clip 1
+[21:27:21] source clip 1
+[stream] {'clip': 1, 'spawn_s': 3.363, 'train_script_s': 14.473, 'cleanup_s': 0.322, 'total_s': 18.158, 'mem_after_cleanup_mb': 56.4}
+[21:27:37] render frames 0-50
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_smoke/test/ours_300/videos/0/0_50.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_smoke/test/ours_300/videos/1/0_50.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_smoke/test/ours_300/videos/2/0_50.mp4
+output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_smoke/test/ours_300/videos/3/0_50.mp4
+wrote output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_smoke/curves/training_curves.png, final_per_clip.png, summary.csv
+[21:28:05] done output/n3dv_ls-random-N30000-r0.5-warmgrid-it300-tune-motion_smoke (clips 1-1)

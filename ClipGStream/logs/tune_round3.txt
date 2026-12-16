@@ -1,0 +1,6 @@
+h12_d4_f3|hash_init_lr=0.0025, hash_final_lr=0.000025, lambda_dssim=0.4, feature_lr=0.0225
+h25_d4_f3|hash_init_lr=0.005, hash_final_lr=0.00005, lambda_dssim=0.4, feature_lr=0.0225
+h37_d4_f3|hash_init_lr=0.0075, hash_final_lr=0.000075, lambda_dssim=0.4, feature_lr=0.0225
+h25_d6|hash_init_lr=0.005, hash_final_lr=0.00005, lambda_dssim=0.6
+h25_d6_f3|hash_init_lr=0.005, hash_final_lr=0.00005, lambda_dssim=0.6, feature_lr=0.0225
+h25_d4_f6|hash_init_lr=0.005, hash_final_lr=0.00005, lambda_dssim=0.4, feature_lr=0.045

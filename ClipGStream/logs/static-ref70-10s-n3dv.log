@@ -1,0 +1,45 @@
+[05:23:52] spawn clip 1
+[05:23:53] source clip 1
+[stream] {'clip': 1, 'spawn_s': 0.765, 'train_script_s': 3.744, 'cleanup_s': 0.209, 'total_s': 4.717, 'mem_after_cleanup_mb': 232.7, 'phases_s': {'spawn': 0.765, 'imports': 0.343, 'codesave': 0.071, 'config': 0.014, 'logger': 0.002, 'args': 0.023, 'models': 0.0, 'scene': 0.151, 'training_setup': 0.016, 'gpu_views': 0.978, 'views': 0.0, 'iterations': 2.128, 'save': 0.018, 'gc': 0.209, 'empty_cache': 0.0}}
+[05:23:57] spawn clip 2
+[05:23:57] source clip 2
+[stream] {'clip': 2, 'spawn_s': 0.054, 'train_script_s': 2.172, 'cleanup_s': 0.013, 'total_s': 2.24, 'mem_after_cleanup_mb': 278.1, 'phases_s': {'spawn': 0.054, 'imports': 0.005, 'codesave': 0.001, 'config': 0.003, 'logger': 0.002, 'args': 0.02, 'models': 0.0, 'scene': 0.145, 'training_setup': 0.002, 'gpu_views': 0.096, 'views': 0.0, 'iterations': 1.885, 'save': 0.013, 'gc': 0.013, 'empty_cache': 0.0}}
+[05:23:59] spawn clip 3
+[05:23:59] source clip 3
+[stream] {'clip': 3, 'spawn_s': 0.055, 'train_script_s': 2.075, 'cleanup_s': 0.013, 'total_s': 2.143, 'mem_after_cleanup_mb': 279.1, 'phases_s': {'spawn': 0.055, 'imports': 0.005, 'codesave': 0.001, 'config': 0.003, 'logger': 0.001, 'args': 0.02, 'models': 0.0, 'scene': 0.141, 'training_setup': 0.003, 'gpu_views': 0.096, 'views': 0.0, 'iterations': 1.792, 'save': 0.012, 'gc': 0.013, 'empty_cache': 0.0}}
+[05:24:01] spawn clip 4
+[05:24:01] source clip 4
+[stream] {'clip': 4, 'spawn_s': 0.043, 'train_script_s': 2.112, 'cleanup_s': 0.012, 'total_s': 2.168, 'mem_after_cleanup_mb': 276.7, 'phases_s': {'spawn': 0.043, 'imports': 0.005, 'codesave': 0.001, 'config': 0.002, 'logger': 0.002, 'args': 0.02, 'models': 0.0, 'scene': 0.139, 'training_setup': 0.003, 'gpu_views': 0.096, 'views': 0.0, 'iterations': 1.834, 'save': 0.012, 'gc': 0.013, 'empty_cache': 0.0}}
+[05:24:03] spawn clip 5
+[05:24:03] source clip 5
+[stream] {'clip': 5, 'spawn_s': 0.046, 'train_script_s': 2.131, 'cleanup_s': 0.013, 'total_s': 2.19, 'mem_after_cleanup_mb': 276.6, 'phases_s': {'spawn': 0.046, 'imports': 0.005, 'codesave': 0.001, 'config': 0.003, 'logger': 0.002, 'args': 0.019, 'models': 0.0, 'scene': 0.14, 'training_setup': 0.002, 'gpu_views': 0.095, 'views': 0.0, 'iterations': 1.853, 'save': 0.012, 'gc': 0.013, 'empty_cache': 0.0}}
+[05:24:05] spawn clip 6
+[05:24:05] source clip 6
+[stream] {'clip': 6, 'spawn_s': 0.054, 'train_script_s': 2.149, 'cleanup_s': 0.013, 'total_s': 2.217, 'mem_after_cleanup_mb': 274.2, 'phases_s': {'spawn': 0.054, 'imports': 0.005, 'codesave': 0.001, 'config': 0.003, 'logger': 0.001, 'args': 0.019, 'models': 0.0, 'scene': 0.146, 'training_setup': 0.003, 'gpu_views': 0.096, 'views': 0.0, 'iterations': 1.862, 'save': 0.013, 'gc': 0.014, 'empty_cache': 0.0}}
+[05:24:08] spawn clip 7
+[05:24:08] source clip 7
+[stream] {'clip': 7, 'spawn_s': 0.044, 'train_script_s': 2.159, 'cleanup_s': 0.013, 'total_s': 2.217, 'mem_after_cleanup_mb': 275.5, 'phases_s': {'spawn': 0.044, 'imports': 0.005, 'codesave': 0.001, 'config': 0.003, 'logger': 0.002, 'args': 0.02, 'models': 0.0, 'scene': 0.143, 'training_setup': 0.003, 'gpu_views': 0.097, 'views': 0.0, 'iterations': 1.873, 'save': 0.012, 'gc': 0.014, 'empty_cache': 0.0}}
+[05:24:10] spawn clip 8
+[05:24:10] source clip 8
+[stream] {'clip': 8, 'spawn_s': 0.055, 'train_script_s': 2.111, 'cleanup_s': 0.014, 'total_s': 2.179, 'mem_after_cleanup_mb': 277.0, 'phases_s': {'spawn': 0.055, 'imports': 0.005, 'codesave': 0.001, 'config': 0.003, 'logger': 0.002, 'args': 0.019, 'models': 0.0, 'scene': 0.143, 'training_setup': 0.003, 'gpu_views': 0.097, 'views': 0.0, 'iterations': 1.825, 'save': 0.013, 'gc': 0.014, 'empty_cache': 0.0}}
+[05:24:12] spawn clip 9
+[05:24:12] source clip 9
+[stream] {'clip': 9, 'spawn_s': 0.052, 'train_script_s': 2.109, 'cleanup_s': 0.014, 'total_s': 2.174, 'mem_after_cleanup_mb': 276.4, 'phases_s': {'spawn': 0.052, 'imports': 0.005, 'codesave': 0.001, 'config': 0.003, 'logger': 0.001, 'args': 0.02, 'models': 0.0, 'scene': 0.138, 'training_setup': 0.002, 'gpu_views': 0.095, 'views': 0.0, 'iterations': 1.831, 'save': 0.012, 'gc': 0.014, 'empty_cache': 0.0}}
+[05:24:14] spawn clip 10
+[05:24:14] source clip 10
+[stream] {'clip': 10, 'spawn_s': 0.045, 'train_script_s': 2.158, 'cleanup_s': 0.013, 'total_s': 2.216, 'mem_after_cleanup_mb': 281.1, 'phases_s': {'spawn': 0.045, 'imports': 0.005, 'codesave': 0.001, 'config': 0.002, 'logger': 0.002, 'args': 0.023, 'models': 0.0, 'scene': 0.143, 'training_setup': 0.003, 'gpu_views': 0.097, 'views': 0.0, 'iterations': 1.871, 'save': 0.011, 'gc': 0.013, 'empty_cache': 0.0}}
+[05:24:16] spawn clip 11
+[05:24:16] source clip 11
+[stream] {'clip': 11, 'spawn_s': 0.047, 'train_script_s': 2.038, 'cleanup_s': 0.012, 'total_s': 2.097, 'mem_after_cleanup_mb': 277.7, 'phases_s': {'spawn': 0.047, 'imports': 0.006, 'codesave': 0.001, 'config': 0.003, 'logger': 0.002, 'args': 0.02, 'models': 0.0, 'scene': 0.141, 'training_setup': 0.002, 'gpu_views': 0.096, 'views': 0.0, 'iterations': 1.754, 'save': 0.012, 'gc': 0.012, 'empty_cache': 0.0}}
+[stream] background checkpoint writes finished (0.01 s wait)
+[05:24:19] render frames 0-300
+output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-ref70-10s/test/ours_300/videos/0/0_300.mp4
+output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-ref70-10s/test/ours_300/videos/0/gt_0_300.mp4
+output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-ref70-10s/test/ours_300/videos/1/0_300.mp4
+output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-ref70-10s/test/ours_300/videos/1/gt_0_300.mp4
+output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-ref70-10s/test/ours_300/videos/2/0_300.mp4
+output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-ref70-10s/test/ours_300/videos/2/gt_0_300.mp4
+output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-ref70-10s/test/ours_300/videos/3/0_300.mp4
+output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-ref70-10s/test/ours_300/videos/3/gt_0_300.mp4
+wrote output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-ref70-10s/curves/training_curves.png, final_per_clip.png, summary.csv
+[05:26:38] done output/n3dv_live-track-N25000-r0.5-warmgrid-it300-static-ref70-10s (clips 1-11)

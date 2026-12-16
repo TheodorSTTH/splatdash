@@ -1,0 +1,8 @@
+[15:28:36] spawn clip 2
+[15:29:29] source clip 2
+[15:34:00] spawn clip 3
+[15:34:57] source clip 3
+[15:39:27] spawn clip 4
+[15:40:01] source clip 4
+wrote output/n3dv_ls-random-N120000-r0.5-carryfeat/curves/training_curves.png, final_per_clip.png, summary.csv
+[15:44:29] done output/n3dv_ls-random-N120000-r0.5-carryfeat (clips 2-4, no render)

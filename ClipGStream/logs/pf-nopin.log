@@ -1,0 +1,12 @@
+[02:15:00] spawn clip 1
+[02:15:01] source clip 1
+[stream] {'clip': 1, 'spawn_s': 0.918, 'train_script_s': 9.862, 'cleanup_s': 0.435, 'total_s': 11.215, 'mem_after_cleanup_mb': 658.7, 'phases_s': {'spawn': 0.918, 'imports': 0.406, 'args': 0.125, 'models': 0.0, 'scene': 0.135, 'training_setup': 0.089, 'views': 2.69, 'iterations': 6.403, 'save': 0.014, 'cleanup': 0.435}}
+[02:15:12] spawn clip 2
+[02:15:12] source clip 2
+[stream] {'clip': 2, 'spawn_s': 0.07, 'train_script_s': 7.069, 'cleanup_s': 0.347, 'total_s': 7.487, 'mem_after_cleanup_mb': 658.8, 'phases_s': {'spawn': 0.07, 'imports': 0.005, 'args': 0.087, 'models': 0.0, 'scene': 0.121, 'training_setup': 0.004, 'views': 0.461, 'iterations': 6.38, 'save': 0.011, 'cleanup': 0.347}}
+[02:15:19] spawn clip 3
+[02:15:19] source clip 3
+[stream] {'clip': 3, 'spawn_s': 0.061, 'train_script_s': 5.858, 'cleanup_s': 0.358, 'total_s': 6.277, 'mem_after_cleanup_mb': 658.8, 'phases_s': {'spawn': 0.061, 'imports': 0.005, 'args': 0.09, 'models': 0.0, 'scene': 0.126, 'training_setup': 0.004, 'views': 0.463, 'iterations': 5.161, 'save': 0.01, 'cleanup': 0.358}}
+[stream] background checkpoint writes finished (0.00 s wait)
+wrote output/gz_live-track-N30000-r0.5-warmgrid-it300-pf-nopin/curves/training_curves.png, final_per_clip.png, summary.csv
+[02:15:28] done output/gz_live-track-N30000-r0.5-warmgrid-it300-pf-nopin (clips 1-3)

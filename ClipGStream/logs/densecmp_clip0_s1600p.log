@@ -1,0 +1,261 @@
+/data/gs/splatdash/ClipGStream/.venv/lib/python3.12/site-packages/torchmetrics/utilities/prints.py:62: FutureWarning: Importing `MultiScaleStructuralSimilarityIndexMeasure` from `torchmetrics` was deprecated and will be removed in 2.0. Import `MultiScaleStructuralSimilarityIndexMeasure` from `torchmetrics.image` instead.
+  _future_warning(
+/data/gs/splatdash/ClipGStream/.venv/lib/python3.12/site-packages/torchvision/models/_utils.py:207: UserWarning: The parameter 'pretrained' is deprecated since 0.13 and may be removed in the future, please use 'weights' instead.
+  warnings.warn(
+/data/gs/splatdash/ClipGStream/.venv/lib/python3.12/site-packages/torchvision/models/_utils.py:222: UserWarning: Arguments other than a weight enum or `None` for 'weights' are deprecated since 0.13 and may be removed in the future. The current behavior is equivalent to passing `weights=VGG16_Weights.IMAGENET1K_V1`. You can also use `weights=VGG16_Weights.DEFAULT` to get the most up-to-date weights.
+  warnings.warn(msg)
+sending incremental file list
+./
+images2video.py
+metrics.py
+render.py
+trainReferenceClip.py
+trainSourceClip.py
+arguments/
+arguments/__init__.py
+arguments/__pycache__/
+arguments/__pycache__/__init__.cpython-310.pyc
+arguments/__pycache__/__init__.cpython-312.pyc
+arguments/__pycache__/__init__.cpython-38.pyc
+arguments/__pycache__/__init__.cpython-39.pyc
+arguments/dynerf/
+arguments/dynerf/coffee_martini.py
+arguments/dynerf/cook_spinach.py
+arguments/dynerf/cut_roasted_beef.py
+arguments/dynerf/default.py
+arguments/dynerf/flame_salmon.py
+arguments/dynerf/flame_steak.py
+arguments/dynerf/sear_steak.py
+arguments/hypernerf/
+arguments/hypernerf/3dprinter.py
+arguments/hypernerf/banana.py
+arguments/hypernerf/broom2.py
+arguments/hypernerf/chicken.py
+arguments/hypernerf/default.py
+arguments/long360/
+arguments/long360/basketball.py
+arguments/long360/default.py
+arguments/meetroom/
+arguments/meetroom/default.py
+arguments/meetroom/discussion.py
+arguments/tiny/
+arguments/tiny/basketball.py
+arguments/tiny/default.py
+arguments/vrugz/
+arguments/vrugz/basketball.py
+arguments/vrugz/default.py
+arguments/xiaochou/
+arguments/xiaochou/basketball.py
+arguments/xiaochou/default.py
+gaussian_renderer/
+gaussian_renderer/__init__.py
+gaussian_renderer/network_gui.py
+gaussian_renderer/__pycache__/
+gaussian_renderer/__pycache__/__init__.cpython-310.pyc
+gaussian_renderer/__pycache__/__init__.cpython-312.pyc
+gaussian_renderer/__pycache__/__init__.cpython-38.pyc
+gaussian_renderer/__pycache__/__init__.cpython-39.pyc
+gaussian_renderer/__pycache__/network_gui.cpython-310.pyc
+gaussian_renderer/__pycache__/network_gui.cpython-312.pyc
+gaussian_renderer/__pycache__/network_gui.cpython-38.pyc
+gaussian_renderer/__pycache__/network_gui.cpython-39.pyc
+scene/
+scene/__init__.py
+scene/beta_viewer.py
+scene/cameras.py
+scene/colmap_dataset.py
+scene/colmap_loader.py
+scene/dataset_readers.py
+scene/embedding.py
+scene/gaussian_model_of_reference.py
+scene/gaussian_model_of_source.py
+scene/get_render_poses.py
+scene/hyper_loader.py
+scene/neural_3D_dataset_NDC.py
+scene/regulation.py
+scene/spacetime_dataset.py
+scene/spacetime_hash.py
+scene/spacetime_hexplane.py
+scene/spacetime_planes.py
+scene/utils.py
+scene/virtual_poses.py
+scene/__pycache__/
+scene/__pycache__/__init__.cpython-310.pyc
+scene/__pycache__/__init__.cpython-311.pyc
+scene/__pycache__/__init__.cpython-312.pyc
+scene/__pycache__/__init__.cpython-38.pyc
+scene/__pycache__/__init__.cpython-39.pyc
+scene/__pycache__/beta_viewer.cpython-38.pyc
+scene/__pycache__/cameras.cpython-310.pyc
+scene/__pycache__/cameras.cpython-312.pyc
+scene/__pycache__/cameras.cpython-38.pyc
+scene/__pycache__/cameras.cpython-39.pyc
+scene/__pycache__/colmap_dataset.cpython-310.pyc
+scene/__pycache__/colmap_dataset.cpython-312.pyc
+scene/__pycache__/colmap_dataset.cpython-38.pyc
+scene/__pycache__/colmap_dataset.cpython-39.pyc
+scene/__pycache__/colmap_loader.cpython-310.pyc
+scene/__pycache__/colmap_loader.cpython-311.pyc
+scene/__pycache__/colmap_loader.cpython-312.pyc
+scene/__pycache__/colmap_loader.cpython-38.pyc
+scene/__pycache__/colmap_loader.cpython-39.pyc
+scene/__pycache__/dataset_readers.cpython-310.pyc
+scene/__pycache__/dataset_readers.cpython-311.pyc
+scene/__pycache__/dataset_readers.cpython-312.pyc
+scene/__pycache__/dataset_readers.cpython-38.pyc
+scene/__pycache__/dataset_readers.cpython-39.pyc
+scene/__pycache__/embedding.cpython-310.pyc
+scene/__pycache__/embedding.cpython-312.pyc
+scene/__pycache__/embedding.cpython-38.pyc
+scene/__pycache__/embedding.cpython-39.pyc
+scene/__pycache__/gaussian_model.cpython-310.pyc
+scene/__pycache__/gaussian_model.cpython-311.pyc
+scene/__pycache__/gaussian_model.cpython-38.pyc
+scene/__pycache__/gaussian_model_of_other.cpython-38.pyc
+scene/__pycache__/gaussian_model_of_reference.cpython-312.pyc
+scene/__pycache__/gaussian_model_of_reference.cpython-38.pyc
+scene/__pycache__/gaussian_model_of_reference.cpython-39.pyc
+scene/__pycache__/gaussian_model_of_source.cpython-312.pyc
+scene/__pycache__/gaussian_model_of_source.cpython-38.pyc
+scene/__pycache__/gaussian_model_of_source.cpython-39.pyc
+scene/__pycache__/get_render_poses.cpython-310.pyc
+scene/__pycache__/get_render_poses.cpython-311.pyc
+scene/__pycache__/get_render_poses.cpython-312.pyc
+scene/__pycache__/get_render_poses.cpython-38.pyc
+scene/__pycache__/get_render_poses.cpython-39.pyc
+scene/__pycache__/hyper_loader.cpython-310.pyc
+scene/__pycache__/neural_3D_dataset_NDC.cpython-310.pyc
+scene/__pycache__/neural_3D_dataset_NDC.cpython-38.pyc
+scene/__pycache__/regulation.cpython-310.pyc
+scene/__pycache__/regulation.cpython-312.pyc
+scene/__pycache__/regulation.cpython-38.pyc
+scene/__pycache__/regulation.cpython-39.pyc
+scene/__pycache__/spacetime_dataset.cpython-310.pyc
+scene/__pycache__/spacetime_dataset.cpython-312.pyc
+scene/__pycache__/spacetime_dataset.cpython-38.pyc
+scene/__pycache__/spacetime_dataset.cpython-39.pyc
+scene/__pycache__/spacetime_hash.cpython-310.pyc
+scene/__pycache__/spacetime_hash.cpython-312.pyc
+scene/__pycache__/spacetime_hash.cpython-38.pyc
+scene/__pycache__/spacetime_hash.cpython-39.pyc
+scene/__pycache__/spacetime_hexplane.cpython-310.pyc
+scene/__pycache__/spacetime_hexplane.cpython-312.pyc
+scene/__pycache__/spacetime_hexplane.cpython-38.pyc
+scene/__pycache__/spacetime_hexplane.cpython-39.pyc
+scene/__pycache__/spacetime_planes.cpython-312.pyc
+scene/__pycache__/spacetime_planes.cpython-38.pyc
+scene/__pycache__/spacetime_planes.cpython-39.pyc
+scene/__pycache__/utils.cpython-310.pyc
+scene/__pycache__/utils.cpython-38.pyc
+scene/__pycache__/virtual_poses.cpython-312.pyc
+scene/__pycache__/virtual_poses.cpython-38.pyc
+scene/__pycache__/virtual_poses.cpython-39.pyc
+utils/
+utils/camera_utils.py
+utils/fast_adam.py
+utils/general_utils.py
+utils/grad_utils.py
+utils/graphics_utils.py
+utils/image_utils.py
+utils/loader_utils.py
+utils/loss_utils.py
+utils/pose_utils.py
+utils/rasterizer_select.py
+utils/res_schedule.py
+utils/sh_utils.py
+utils/system_utils.py
+utils/test.txt
+utils/timer.py
+utils/visualize_utils.py
+utils/__pycache__/
+utils/__pycache__/camera_utils.cpython-310.pyc
+utils/__pycache__/camera_utils.cpython-312.pyc
+utils/__pycache__/camera_utils.cpython-38.pyc
+utils/__pycache__/camera_utils.cpython-39.pyc
+utils/__pycache__/fast_adam.cpython-312.pyc
+utils/__pycache__/general_utils.cpython-310.pyc
+utils/__pycache__/general_utils.cpython-312.pyc
+utils/__pycache__/general_utils.cpython-38.pyc
+utils/__pycache__/general_utils.cpython-39.pyc
+utils/__pycache__/grad_utils.cpython-312.pyc
+utils/__pycache__/graphics_utils.cpython-310.pyc
+utils/__pycache__/graphics_utils.cpython-311.pyc
+utils/__pycache__/graphics_utils.cpython-312.pyc
+utils/__pycache__/graphics_utils.cpython-38.pyc
+utils/__pycache__/graphics_utils.cpython-39.pyc
+utils/__pycache__/image_utils.cpython-310.pyc
+utils/__pycache__/image_utils.cpython-312.pyc
+utils/__pycache__/image_utils.cpython-38.pyc
+utils/__pycache__/image_utils.cpython-39.pyc
+utils/__pycache__/loader_utils.cpython-310.pyc
+utils/__pycache__/loader_utils.cpython-311.pyc
+utils/__pycache__/loader_utils.cpython-312.pyc
+utils/__pycache__/loader_utils.cpython-38.pyc
+utils/__pycache__/loader_utils.cpython-39.pyc
+utils/__pycache__/loss_utils.cpython-310.pyc
+utils/__pycache__/loss_utils.cpython-311.pyc
+utils/__pycache__/loss_utils.cpython-312.pyc
+utils/__pycache__/loss_utils.cpython-37.pyc
+utils/__pycache__/loss_utils.cpython-38.pyc
+utils/__pycache__/loss_utils.cpython-39.pyc
+utils/__pycache__/pose_utils.cpython-310.pyc
+utils/__pycache__/rasterizer_select.cpython-312.pyc
+utils/__pycache__/res_schedule.cpython-312.pyc
+utils/__pycache__/sh_utils.cpython-310.pyc
+utils/__pycache__/sh_utils.cpython-311.pyc
+utils/__pycache__/sh_utils.cpython-312.pyc
+utils/__pycache__/sh_utils.cpython-38.pyc
+utils/__pycache__/sh_utils.cpython-39.pyc
+utils/__pycache__/system_utils.cpython-310.pyc
+utils/__pycache__/system_utils.cpython-311.pyc
+utils/__pycache__/system_utils.cpython-312.pyc
+utils/__pycache__/system_utils.cpython-38.pyc
+utils/__pycache__/system_utils.cpython-39.pyc
+utils/__pycache__/timer.cpython-310.pyc
+utils/__pycache__/timer.cpython-311.pyc
+utils/__pycache__/timer.cpython-312.pyc
+utils/__pycache__/timer.cpython-38.pyc
+utils/__pycache__/timer.cpython-39.pyc
+utils/__pycache__/visualize_utils.cpython-312.pyc
+utils/__pycache__/visualize_utils.cpython-38.pyc
+utils/__pycache__/visualize_utils.cpython-39.pyc
+
+sent 1,883,223 bytes  received 3,881 bytes  3,774,208.00 bytes/sec
+total size is 1,866,434  speedup is 0.99
+2026-12-14 14:47:41,695 - INFO: args: Namespace(downsample=2.0, llffhold=6, ply_path='/data/gs/splatdash/ClipGStream/data/n3dv_densecmp/s1600p/plys', sh_degree=3, feat_dim=128, n_offsets=10, voxel_size=0.001, update_depth=3, update_init_factor=16, update_hierachy_factor=4, use_feat_bank=False, source_path='/data/gs/splatdash/ClipGStream/data/n3dv_sear_steak', model_path='output/n3dv_ref-s1600p', images='images', resolution=-1, white_background=False, data_device='cuda', eval=False, lod=0, appearance_dim=0, lowpoly=False, ds=1, ratio=5, undistorted=False, add_opacity_dist=False, add_cov_dist=False, add_color_dist=False, clip_size=25, project_total_frames=300, open_feat_cat=True, primitive_type='3dgs', lambda_dist=0.0, lambda_normal=0.05, dataloader=True, zerostamp_init=True, custom_sampler=None, hash=True, batch_size=1, coarse_iterations=40000, iterations=1000, position_lr_init=0.0, position_lr_final=0.0, position_lr_delay_mult=0.01, position_lr_max_steps=30000, deformation_lr_init=0.00016, deformation_lr_final=1.6e-05, deformation_lr_delay_mult=0.01, grid_lr_init=0.0016, grid_lr_final=0.00016, offset_lr_init=0.01, offset_lr_final=0.0001, offset_lr_delay_mult=0.01, offset_lr_max_steps=30000, feature_lr=0.0075, opacity_lr=0.02, scaling_lr=0.007, rotation_lr=0.002, mlp_opacity_lr_init=0.002, mlp_opacity_lr_final=2e-05, mlp_opacity_lr_delay_mult=0.01, mlp_opacity_lr_max_steps=30000, mlp_cov_lr_init=0.004, mlp_cov_lr_final=0.004, mlp_cov_lr_delay_mult=0.01, mlp_cov_lr_max_steps=30000, mlp_offset_lr_init=0.008, mlp_offset_lr_final=5e-05, mlp_offset_lr_delay_mult=0.01, mlp_offset_lr_max_steps=30000, mlp_color_lr_init=0.008, mlp_color_lr_final=5e-05, mlp_color_lr_delay_mult=0.01, mlp_color_lr_max_steps=30000, mlp_featurebank_lr_init=0.01, mlp_featurebank_lr_final=1e-05, mlp_featurebank_lr_delay_mult=0.01, mlp_featurebank_lr_max_steps=30000, appearance_lr_init=0.05, appearance_lr_final=0.0005, appearance_lr_delay_mult=0.01, appearance_lr_max_steps=30000, percent_dense=0.01, lambda_dssim=0.2, start_stat=350020000, update_from=3600, update_interval=100, update_until=15000, min_opacity=0.005, success_threshold=1.0, densify_grad_threshold=0.001, opacity_factor=2, cov_factor=2, color_factor=2, offset_factor=4, hash_init_lr=0.0002, hash_final_lr=2e-06, hashmap_size=17, activation='ReLU', n_levels=16, n_features_per_level=8, base_resolution=16, n_neurons=128, percentile=100, levels=13, convert_SHs_python=False, compute_cov3D_python=False, debug=False, net_width=64, defor_depth=1, bounds=1.6, plane_tv_weight=0.0002, time_smoothness_weight=0.001, l1_time_planes=0.0001, kplanes_config={'grid_dimensions': 2, 'input_coordinate_dim': 4, 'output_coordinate_dim': 16, 'resolution': [64, 64, 64, 150]}, multires=[1, 2], ip='127.0.0.1', port=6007, debug_from=-1, detect_anomaly=False, warmup=False, use_wandb=False, test_iterations=[1000, 5000, 10000, 15000], save_iterations=[1000], quiet=False, checkpoint_iterations=[], start_checkpoint=None, gpu='-1', configs='output/n3dv_sear_steak-10s-12clips/sear_steak_1000it.py', restore_iteration=None, frames_start_end=[0, 25])
+2026-12-14 14:47:41,696 - INFO: Optimizing output/n3dv_ref-s1600p
+Setting up [LPIPS] perceptual loss: trunk [vgg], v[0.1], spatial [off]
+Loading model from: /data/gs/splatdash/ClipGStream/.venv/lib/python3.12/site-packages/lpips/weights/v0.1/vgg.pth
+found tf board
+Generated rsync command:
+rsync -av --include='*.py' --include='arguments/***' --include='gaussian_renderer/***' --include='scene/***' --include='utils/***' --exclude='*' /data/gs/splatdash/ClipGStream/ output/n3dv_ref-s1600p/code
+Output folder: output/n3dv_ref-s1600p [14/12 14:47:41]
+Reading camera 1/17Reading camera 2/17Reading camera 3/17Reading camera 4/17Reading camera 5/17Reading camera 6/17Reading camera 7/17Reading camera 8/17Reading camera 9/17Reading camera 10/17Reading camera 11/17Reading camera 12/17Reading camera 13/17Reading camera 14/17Reading camera 15/17Reading camera 16/17Reading camera 17/17    meta data loaded, total image:425 [14/12 14:47:41]
+Reading camera 1/4Reading camera 2/4Reading camera 3/4Reading camera 4/4    meta data loaded, total image:100 [14/12 14:47:41]
+Reading camera 1/17Reading camera 2/17Reading camera 3/17Reading camera 4/17Reading camera 5/17Reading camera 6/17Reading camera 7/17Reading camera 8/17Reading camera 9/17Reading camera 10/17Reading camera 11/17Reading camera 12/17Reading camera 13/17Reading camera 14/17Reading camera 15/17Reading camera 16/17Reading camera 17/17    meta data loaded, total image:425 [14/12 14:47:41]
+Reading camera 1/17Reading camera 2/17Reading camera 3/17Reading camera 4/17Reading camera 5/17Reading camera 6/17Reading camera 7/17Reading camera 8/17Reading camera 9/17Reading camera 10/17Reading camera 11/17Reading camera 12/17Reading camera 13/17Reading camera 14/17Reading camera 15/17Reading camera 16/17Reading camera 17/17    meta data loaded, total image:100 [14/12 14:47:41]
+  0%|          | 0/425 [00:00<?, ?it/s]100%|██████████| 425/425 [00:00<00:00, 574469.61it/s]
+origin points, 467442 [14/12 14:47:41]
+Loading Training Cameras [14/12 14:47:41]
+Loading Test Cameras [14/12 14:47:41]
+Loading Video Cameras [14/12 14:47:41]
+Loading blender Cameras [14/12 14:47:41]
+Initial voxel_size: 0.001 [14/12 14:47:41]
+Number of points at initialisation :  93489 [14/12 14:47:41]
+Training progress:   0%|          | 0/1000 [00:00<?, ?it/s]Training progress:   0%|          | 0/1000 [00:05<?, ?it/s, Loss=0.0982957, psnr=12.33, point=93483]Training progress:   1%|          | 10/1000 [00:05<09:16,  1.78it/s, Loss=0.0982957, psnr=12.33, point=93483]Training progress:   1%|          | 10/1000 [00:06<09:16,  1.78it/s, Loss=0.1885253, psnr=15.33, point=93483]Training progress:   2%|▏         | 20/1000 [00:06<04:45,  3.43it/s, Loss=0.1885253, psnr=15.33, point=93483]Training progress:   2%|▏         | 20/1000 [00:07<04:45,  3.43it/s, Loss=0.1260487, psnr=18.39, point=93483]Training progress:   3%|▎         | 30/1000 [00:07<03:06,  5.21it/s, Loss=0.1260487, psnr=18.39, point=93483]Training progress:   3%|▎         | 30/1000 [00:09<03:06,  5.21it/s, Loss=0.1091494, psnr=20.62, point=93483]Training progress:   4%|▍         | 40/1000 [00:09<03:07,  5.13it/s, Loss=0.1091494, psnr=20.62, point=93483]Training progress:   4%|▍         | 40/1000 [00:10<03:07,  5.13it/s, Loss=0.1202532, psnr=18.14, point=93483]Training progress:   5%|▌         | 50/1000 [00:10<02:23,  6.63it/s, Loss=0.1202532, psnr=18.14, point=93483]Training progress:   5%|▌         | 50/1000 [00:12<02:23,  6.63it/s, Loss=0.0982882, psnr=21.10, point=93483]Training progress:   6%|▌         | 60/1000 [00:12<02:36,  6.01it/s, Loss=0.0982882, psnr=21.10, point=93483]Training progress:   6%|▌         | 60/1000 [00:13<02:36,  6.01it/s, Loss=0.0846757, psnr=22.66, point=93483]Training progress:   7%|▋         | 70/1000 [00:13<02:23,  6.50it/s, Loss=0.0846757, psnr=22.66, point=93483]Training progress:   7%|▋         | 70/1000 [00:14<02:23,  6.50it/s, Loss=0.0885739, psnr=22.30, point=93483]Training progress:   8%|▊         | 80/1000 [00:14<02:01,  7.57it/s, Loss=0.0885739, psnr=22.30, point=93483]Training progress:   8%|▊         | 80/1000 [00:16<02:01,  7.57it/s, Loss=0.0690295, psnr=24.06, point=93483]Training progress:   9%|▉         | 90/1000 [00:16<02:22,  6.38it/s, Loss=0.0690295, psnr=24.06, point=93483]Training progress:   9%|▉         | 90/1000 [00:17<02:22,  6.38it/s, Loss=0.0779584, psnr=21.28, point=93483]Training progress:  10%|█         | 100/1000 [00:17<02:00,  7.48it/s, Loss=0.0779584, psnr=21.28, point=93483]Training progress:  10%|█         | 100/1000 [00:19<02:00,  7.48it/s, Loss=0.0566222, psnr=25.89, point=93483]Training progress:  11%|█         | 110/1000 [00:19<02:20,  6.32it/s, Loss=0.0566222, psnr=25.89, point=93483]Training progress:  11%|█         | 110/1000 [00:20<02:20,  6.32it/s, Loss=0.0523781, psnr=25.42, point=93483]Training progress:  12%|█▏        | 120/1000 [00:20<01:59,  7.38it/s, Loss=0.0523781, psnr=25.42, point=93483]Training progress:  12%|█▏        | 120/1000 [00:21<01:59,  7.38it/s, Loss=0.0692598, psnr=22.69, point=93483]Training progress:  13%|█▎        | 130/1000 [00:21<01:57,  7.40it/s, Loss=0.0692598, psnr=22.69, point=93483]Training progress:  13%|█▎        | 130/1000 [00:24<01:57,  7.40it/s, Loss=0.0602303, psnr=25.98, point=93483]Training progress:  14%|█▍        | 140/1000 [00:24<02:31,  5.69it/s, Loss=0.0602303, psnr=25.98, point=93483]Training progress:  14%|█▍        | 140/1000 [00:24<02:31,  5.69it/s, Loss=0.0629575, psnr=23.00, point=93483]Training progress:  15%|█▌        | 150/1000 [00:24<01:58,  7.16it/s, Loss=0.0629575, psnr=23.00, point=93483]Training progress:  15%|█▌        | 150/1000 [00:26<01:58,  7.16it/s, Loss=0.0488592, psnr=26.73, point=93483]Training progress:  16%|█▌        | 160/1000 [00:26<01:59,  7.00it/s, Loss=0.0488592, psnr=26.73, point=93483]Training progress:  16%|█▌        | 160/1000 [00:26<01:59,  7.00it/s, Loss=0.0526752, psnr=24.19, point=93483]Training progress:  17%|█▋        | 170/1000 [00:26<01:36,  8.61it/s, Loss=0.0526752, psnr=24.19, point=93483]Training progress:  17%|█▋        | 170/1000 [00:27<01:36,  8.61it/s, Loss=0.0567636, psnr=22.79, point=93483]Training progress:  18%|█▊        | 180/1000 [00:27<01:20, 10.24it/s, Loss=0.0567636, psnr=22.79, point=93483]Training progress:  18%|█▊        | 180/1000 [00:28<01:20, 10.24it/s, Loss=0.0492691, psnr=27.67, point=93483]Training progress:  19%|█▉        | 190/1000 [00:28<01:31,  8.82it/s, Loss=0.0492691, psnr=27.67, point=93483]Training progress:  19%|█▉        | 190/1000 [00:29<01:31,  8.82it/s, Loss=0.0516802, psnr=24.67, point=93483]Training progress:  20%|██        | 200/1000 [00:29<01:16, 10.45it/s, Loss=0.0516802, psnr=24.67, point=93483]Training progress:  20%|██        | 200/1000 [00:30<01:16, 10.45it/s, Loss=0.0500616, psnr=26.00, point=93483]Training progress:  21%|██        | 210/1000 [00:30<01:28,  8.91it/s, Loss=0.0500616, psnr=26.00, point=93483]Training progress:  21%|██        | 210/1000 [00:31<01:28,  8.91it/s, Loss=0.0471821, psnr=25.22, point=93483]Training progress:  22%|██▏       | 220/1000 [00:31<01:13, 10.55it/s, Loss=0.0471821, psnr=25.22, point=93483]Training progress:  22%|██▏       | 220/1000 [00:31<01:13, 10.55it/s, Loss=0.0501802, psnr=26.74, point=93483]Training progress:  23%|██▎       | 230/1000 [00:31<01:03, 12.12it/s, Loss=0.0501802, psnr=26.74, point=93483]Training progress:  23%|██▎       | 230/1000 [00:33<01:03, 12.12it/s, Loss=0.0396083, psnr=27.79, point=93483]Training progress:  24%|██▍       | 240/1000 [00:33<01:18,  9.73it/s, Loss=0.0396083, psnr=27.79, point=93483]Training progress:  24%|██▍       | 240/1000 [00:33<01:18,  9.73it/s, Loss=0.0493952, psnr=26.36, point=93483]Training progress:  25%|██▌       | 250/1000 [00:33<01:06, 11.26it/s, Loss=0.0493952, psnr=26.36, point=93483]Training progress:  25%|██▌       | 250/1000 [00:35<01:06, 11.26it/s, Loss=0.0412667, psnr=29.19, point=93483]Training progress:  26%|██▌       | 260/1000 [00:35<01:19,  9.32it/s, Loss=0.0412667, psnr=29.19, point=93483]Training progress:  26%|██▌       | 260/1000 [00:36<01:19,  9.32it/s, Loss=0.0407140, psnr=26.91, point=93483]Training progress:  27%|██▋       | 270/1000 [00:36<01:07, 10.86it/s, Loss=0.0407140, psnr=26.91, point=93483]Training progress:  27%|██▋       | 270/1000 [00:36<01:07, 10.86it/s, Loss=0.0462700, psnr=26.58, point=93483]Training progress:  28%|██▊       | 280/1000 [00:36<00:58, 12.33it/s, Loss=0.0462700, psnr=26.58, point=93483]Training progress:  28%|██▊       | 280/1000 [00:38<00:58, 12.33it/s, Loss=0.0418696, psnr=27.40, point=93483]Training progress:  29%|██▉       | 290/1000 [00:38<01:12,  9.83it/s, Loss=0.0418696, psnr=27.40, point=93483]Training progress:  29%|██▉       | 290/1000 [00:38<01:12,  9.83it/s, Loss=0.0431176, psnr=26.54, point=93483]Training progress:  30%|███       | 300/1000 [00:38<01:01, 11.33it/s, Loss=0.0431176, psnr=26.54, point=93483]Training progress:  30%|███       | 300/1000 [00:40<01:01, 11.33it/s, Loss=0.0483377, psnr=23.27, point=93483]Training progress:  31%|███       | 310/1000 [00:40<01:14,  9.31it/s, Loss=0.0483377, psnr=23.27, point=93483]Training progress:  31%|███       | 310/1000 [00:40<01:14,  9.31it/s, Loss=0.0428870, psnr=24.32, point=93483]Training progress:  32%|███▏      | 320/1000 [00:40<01:02, 10.89it/s, Loss=0.0428870, psnr=24.32, point=93483]Training progress:  32%|███▏      | 320/1000 [00:41<01:02, 10.89it/s, Loss=0.0342093, psnr=29.82, point=93483]Training progress:  33%|███▎      | 330/1000 [00:41<00:54, 12.32it/s, Loss=0.0342093, psnr=29.82, point=93483]Training progress:  33%|███▎      | 330/1000 [00:42<00:54, 12.32it/s, Loss=0.0358568, psnr=27.00, point=93483]Training progress:  34%|███▍      | 340/1000 [00:42<01:07,  9.77it/s, Loss=0.0358568, psnr=27.00, point=93483]Training progress:  34%|███▍      | 340/1000 [00:43<01:07,  9.77it/s, Loss=0.0455248, psnr=26.86, point=93483]Training progress:  35%|███▌      | 350/1000 [00:43<00:57, 11.29it/s, Loss=0.0455248, psnr=26.86, point=93483]Training progress:  35%|███▌      | 350/1000 [00:44<00:57, 11.29it/s, Loss=0.0500605, psnr=25.74, point=93483]Training progress:  36%|███▌      | 360/1000 [00:44<01:08,  9.28it/s, Loss=0.0500605, psnr=25.74, point=93483]Training progress:  36%|███▌      | 360/1000 [00:45<01:08,  9.28it/s, Loss=0.0452430, psnr=26.27, point=93483]Training progress:  37%|███▋      | 370/1000 [00:45<00:58, 10.86it/s, Loss=0.0452430, psnr=26.27, point=93483]Training progress:  37%|███▋      | 370/1000 [00:46<00:58, 10.86it/s, Loss=0.0405717, psnr=27.07, point=93483]Training progress:  38%|███▊      | 380/1000 [00:46<00:50, 12.29it/s, Loss=0.0405717, psnr=27.07, point=93483]Training progress:  38%|███▊      | 380/1000 [00:47<00:50, 12.29it/s, Loss=0.0485935, psnr=24.82, point=93483]Training progress:  39%|███▉      | 390/1000 [00:47<01:02,  9.80it/s, Loss=0.0485935, psnr=24.82, point=93483]Training progress:  39%|███▉      | 390/1000 [00:48<01:02,  9.80it/s, Loss=0.0310700, psnr=30.63, point=93483]Training progress:  40%|████      | 400/1000 [00:48<00:52, 11.37it/s, Loss=0.0310700, psnr=30.63, point=93483]Training progress:  40%|████      | 400/1000 [00:49<00:52, 11.37it/s, Loss=0.0372840, psnr=25.99, point=93483]Training progress:  41%|████      | 410/1000 [00:49<01:02,  9.39it/s, Loss=0.0372840, psnr=25.99, point=93483]Training progress:  41%|████      | 410/1000 [00:50<01:02,  9.39it/s, Loss=0.0444864, psnr=25.40, point=93483]Training progress:  42%|████▏     | 420/1000 [00:50<00:52, 10.98it/s, Loss=0.0444864, psnr=25.40, point=93483]Training progress:  42%|████▏     | 420/1000 [00:50<00:52, 10.98it/s, Loss=0.0348881, psnr=28.64, point=93483]Training progress:  43%|████▎     | 430/1000 [00:50<00:45, 12.51it/s, Loss=0.0348881, psnr=28.64, point=93483]reset dataloader into random dataloader. [14/12 14:48:33]
+Training progress:  43%|████▎     | 430/1000 [00:53<00:45, 12.51it/s, Loss=0.0321832, psnr=30.67, point=93483]Training progress:  44%|████▍     | 440/1000 [00:53<01:21,  6.89it/s, Loss=0.0321832, psnr=30.67, point=93483]Training progress:  44%|████▍     | 440/1000 [00:54<01:21,  6.89it/s, Loss=0.0404328, psnr=27.01, point=93483]Training progress:  45%|████▌     | 450/1000 [00:54<01:04,  8.47it/s, Loss=0.0404328, psnr=27.01, point=93483]Training progress:  45%|████▌     | 450/1000 [00:55<01:04,  8.47it/s, Loss=0.0377674, psnr=27.72, point=93483]Training progress:  46%|████▌     | 460/1000 [00:55<01:09,  7.77it/s, Loss=0.0377674, psnr=27.72, point=93483]Training progress:  46%|████▌     | 460/1000 [00:56<01:09,  7.77it/s, Loss=0.0415348, psnr=25.36, point=93483]Training progress:  47%|████▋     | 470/1000 [00:56<00:56,  9.34it/s, Loss=0.0415348, psnr=25.36, point=93483]Training progress:  47%|████▋     | 470/1000 [00:56<00:56,  9.34it/s, Loss=0.0376423, psnr=28.75, point=93483]Training progress:  48%|████▊     | 480/1000 [00:56<00:47, 10.89it/s, Loss=0.0376423, psnr=28.75, point=93483]Training progress:  48%|████▊     | 480/1000 [00:58<00:47, 10.89it/s, Loss=0.0405438, psnr=29.16, point=93483]Training progress:  49%|████▉     | 490/1000 [00:58<00:55,  9.13it/s, Loss=0.0405438, psnr=29.16, point=93483]Training progress:  49%|████▉     | 490/1000 [00:58<00:55,  9.13it/s, Loss=0.0376417, psnr=28.42, point=93483]Training progress:  50%|█████     | 500/1000 [00:58<00:46, 10.67it/s, Loss=0.0376417, psnr=28.42, point=93483]Training progress:  50%|█████     | 500/1000 [01:00<00:46, 10.67it/s, Loss=0.0359950, psnr=24.39, point=93483]Training progress:  51%|█████     | 510/1000 [01:00<00:54,  9.02it/s, Loss=0.0359950, psnr=24.39, point=93483]Training progress:  51%|█████     | 510/1000 [01:01<00:54,  9.02it/s, Loss=0.0372268, psnr=28.49, point=93483]Training progress:  52%|█████▏    | 520/1000 [01:01<00:45, 10.57it/s, Loss=0.0372268, psnr=28.49, point=93483]Training progress:  52%|█████▏    | 520/1000 [01:01<00:45, 10.57it/s, Loss=0.0400152, psnr=29.12, point=93483]Training progress:  53%|█████▎    | 530/1000 [01:01<00:39, 11.96it/s, Loss=0.0400152, psnr=29.12, point=93483]Training progress:  53%|█████▎    | 530/1000 [01:03<00:39, 11.96it/s, Loss=0.0403966, psnr=28.70, point=93483]Training progress:  54%|█████▍    | 540/1000 [01:03<00:48,  9.56it/s, Loss=0.0403966, psnr=28.70, point=93483]Training progress:  54%|█████▍    | 540/1000 [01:03<00:48,  9.56it/s, Loss=0.0421670, psnr=24.07, point=93483]Training progress:  55%|█████▌    | 550/1000 [01:03<00:40, 11.12it/s, Loss=0.0421670, psnr=24.07, point=93483]Training progress:  55%|█████▌    | 550/1000 [01:05<00:40, 11.12it/s, Loss=0.0533718, psnr=22.05, point=93483]Training progress:  56%|█████▌    | 560/1000 [01:05<00:48,  9.16it/s, Loss=0.0533718, psnr=22.05, point=93483]Training progress:  56%|█████▌    | 560/1000 [01:05<00:48,  9.16it/s, Loss=0.0398995, psnr=29.13, point=93483]Training progress:  57%|█████▋    | 570/1000 [01:05<00:40, 10.64it/s, Loss=0.0398995, psnr=29.13, point=93483]Training progress:  57%|█████▋    | 570/1000 [01:06<00:40, 10.64it/s, Loss=0.0414457, psnr=24.91, point=93483]Training progress:  58%|█████▊    | 580/1000 [01:06<00:34, 12.03it/s, Loss=0.0414457, psnr=24.91, point=93483]Training progress:  58%|█████▊    | 580/1000 [01:07<00:34, 12.03it/s, Loss=0.0380442, psnr=27.18, point=93483]Training progress:  59%|█████▉    | 590/1000 [01:07<00:42,  9.58it/s, Loss=0.0380442, psnr=27.18, point=93483]Training progress:  59%|█████▉    | 590/1000 [01:08<00:42,  9.58it/s, Loss=0.0409717, psnr=26.84, point=93483]Training progress:  60%|██████    | 600/1000 [01:08<00:36, 11.07it/s, Loss=0.0409717, psnr=26.84, point=93483]Training progress:  60%|██████    | 600/1000 [01:10<00:36, 11.07it/s, Loss=0.0396011, psnr=23.76, point=93483]Training progress:  61%|██████    | 610/1000 [01:10<00:42,  9.18it/s, Loss=0.0396011, psnr=23.76, point=93483]Training progress:  61%|██████    | 610/1000 [01:10<00:42,  9.18it/s, Loss=0.0458219, psnr=25.05, point=93483]Training progress:  62%|██████▏   | 620/1000 [01:10<00:35, 10.75it/s, Loss=0.0458219, psnr=25.05, point=93483]Training progress:  62%|██████▏   | 620/1000 [01:11<00:35, 10.75it/s, Loss=0.0450660, psnr=27.49, point=93483]Training progress:  63%|██████▎   | 630/1000 [01:11<00:30, 12.21it/s, Loss=0.0450660, psnr=27.49, point=93483]Training progress:  63%|██████▎   | 630/1000 [01:12<00:30, 12.21it/s, Loss=0.0430922, psnr=28.52, point=93483]Training progress:  64%|██████▍   | 640/1000 [01:12<00:37,  9.72it/s, Loss=0.0430922, psnr=28.52, point=93483]Training progress:  64%|██████▍   | 640/1000 [01:13<00:37,  9.72it/s, Loss=0.0502750, psnr=25.99, point=93483]Training progress:  65%|██████▌   | 650/1000 [01:13<00:31, 11.28it/s, Loss=0.0502750, psnr=25.99, point=93483]Training progress:  65%|██████▌   | 650/1000 [01:14<00:31, 11.28it/s, Loss=0.0330023, psnr=29.96, point=93483]Training progress:  66%|██████▌   | 660/1000 [01:14<00:36,  9.23it/s, Loss=0.0330023, psnr=29.96, point=93483]Training progress:  66%|██████▌   | 660/1000 [01:15<00:36,  9.23it/s, Loss=0.0326620, psnr=29.82, point=93483]Training progress:  67%|██████▋   | 670/1000 [01:15<00:30, 10.78it/s, Loss=0.0326620, psnr=29.82, point=93483]Training progress:  67%|██████▋   | 670/1000 [01:15<00:30, 10.78it/s, Loss=0.0365245, psnr=30.63, point=93483]Training progress:  68%|██████▊   | 680/1000 [01:15<00:26, 12.22it/s, Loss=0.0365245, psnr=30.63, point=93483]Training progress:  68%|██████▊   | 680/1000 [01:17<00:26, 12.22it/s, Loss=0.0375500, psnr=27.50, point=93483]Training progress:  69%|██████▉   | 690/1000 [01:17<00:31,  9.72it/s, Loss=0.0375500, psnr=27.50, point=93483]Training progress:  69%|██████▉   | 690/1000 [01:17<00:31,  9.72it/s, Loss=0.0446607, psnr=24.63, point=93483]Training progress:  70%|███████   | 700/1000 [01:17<00:26, 11.20it/s, Loss=0.0446607, psnr=24.63, point=93483]Training progress:  70%|███████   | 700/1000 [01:19<00:26, 11.20it/s, Loss=0.0320337, psnr=27.74, point=93483]Training progress:  71%|███████   | 710/1000 [01:19<00:31,  9.17it/s, Loss=0.0320337, psnr=27.74, point=93483]Training progress:  71%|███████   | 710/1000 [01:20<00:31,  9.17it/s, Loss=0.0313750, psnr=29.34, point=93483]Training progress:  72%|███████▏  | 720/1000 [01:20<00:26, 10.70it/s, Loss=0.0313750, psnr=29.34, point=93483]Training progress:  72%|███████▏  | 720/1000 [01:20<00:26, 10.70it/s, Loss=0.0286178, psnr=31.75, point=93483]Training progress:  73%|███████▎  | 730/1000 [01:20<00:22, 12.16it/s, Loss=0.0286178, psnr=31.75, point=93483]Training progress:  73%|███████▎  | 730/1000 [01:22<00:22, 12.16it/s, Loss=0.0383723, psnr=30.76, point=93483]Training progress:  74%|███████▍  | 740/1000 [01:22<00:26,  9.73it/s, Loss=0.0383723, psnr=30.76, point=93483]Training progress:  74%|███████▍  | 740/1000 [01:22<00:26,  9.73it/s, Loss=0.0356604, psnr=28.32, point=93483]Training progress:  75%|███████▌  | 750/1000 [01:22<00:22, 11.26it/s, Loss=0.0356604, psnr=28.32, point=93483]Training progress:  75%|███████▌  | 750/1000 [01:24<00:22, 11.26it/s, Loss=0.0274648, psnr=31.48, point=93483]Training progress:  76%|███████▌  | 760/1000 [01:24<00:25,  9.25it/s, Loss=0.0274648, psnr=31.48, point=93483]Training progress:  76%|███████▌  | 760/1000 [01:24<00:25,  9.25it/s, Loss=0.0367885, psnr=26.87, point=93483]Training progress:  77%|███████▋  | 770/1000 [01:24<00:21, 10.77it/s, Loss=0.0367885, psnr=26.87, point=93483]Training progress:  77%|███████▋  | 770/1000 [01:25<00:21, 10.77it/s, Loss=0.0430549, psnr=24.70, point=93483]Training progress:  78%|███████▊  | 780/1000 [01:25<00:18, 12.20it/s, Loss=0.0430549, psnr=24.70, point=93483]Training progress:  78%|███████▊  | 780/1000 [01:26<00:18, 12.20it/s, Loss=0.0362221, psnr=26.70, point=93483]Training progress:  79%|███████▉  | 790/1000 [01:26<00:21,  9.70it/s, Loss=0.0362221, psnr=26.70, point=93483]Training progress:  79%|███████▉  | 790/1000 [01:27<00:21,  9.70it/s, Loss=0.0415437, psnr=28.02, point=93483]Training progress:  80%|████████  | 800/1000 [01:27<00:17, 11.19it/s, Loss=0.0415437, psnr=28.02, point=93483]Training progress:  80%|████████  | 800/1000 [01:29<00:17, 11.19it/s, Loss=0.0360737, psnr=24.81, point=93483]Training progress:  81%|████████  | 810/1000 [01:29<00:20,  9.29it/s, Loss=0.0360737, psnr=24.81, point=93483]Training progress:  81%|████████  | 810/1000 [01:29<00:20,  9.29it/s, Loss=0.0345379, psnr=27.68, point=93483]Training progress:  82%|████████▏ | 820/1000 [01:29<00:16, 10.88it/s, Loss=0.0345379, psnr=27.68, point=93483]Training progress:  82%|████████▏ | 820/1000 [01:30<00:16, 10.88it/s, Loss=0.0439453, psnr=27.24, point=93483]Training progress:  83%|████████▎ | 830/1000 [01:30<00:13, 12.39it/s, Loss=0.0439453, psnr=27.24, point=93483]Training progress:  83%|████████▎ | 830/1000 [01:31<00:13, 12.39it/s, Loss=0.0388744, psnr=29.02, point=93483]Training progress:  84%|████████▍ | 840/1000 [01:31<00:16,  9.82it/s, Loss=0.0388744, psnr=29.02, point=93483]Training progress:  84%|████████▍ | 840/1000 [01:32<00:16,  9.82it/s, Loss=0.0416479, psnr=24.68, point=93483]Training progress:  85%|████████▌ | 850/1000 [01:32<00:13, 11.42it/s, Loss=0.0416479, psnr=24.68, point=93483]Training progress:  85%|████████▌ | 850/1000 [01:33<00:13, 11.42it/s, Loss=0.0313592, psnr=30.44, point=93483]Training progress:  86%|████████▌ | 860/1000 [01:33<00:14,  9.37it/s, Loss=0.0313592, psnr=30.44, point=93483]reset dataloader into random dataloader. [14/12 14:49:15]
+Training progress:  86%|████████▌ | 860/1000 [01:36<00:14,  9.37it/s, Loss=0.0373826, psnr=27.70, point=93483]Training progress:  87%|████████▋ | 870/1000 [01:36<00:18,  6.93it/s, Loss=0.0373826, psnr=27.70, point=93483]Training progress:  87%|████████▋ | 870/1000 [01:36<00:18,  6.93it/s, Loss=0.0279300, psnr=31.51, point=93483]Training progress:  88%|████████▊ | 880/1000 [01:36<00:14,  8.46it/s, Loss=0.0279300, psnr=31.51, point=93483]Training progress:  88%|████████▊ | 880/1000 [01:38<00:14,  8.46it/s, Loss=0.0299699, psnr=31.26, point=93483]Training progress:  89%|████████▉ | 890/1000 [01:38<00:14,  7.80it/s, Loss=0.0299699, psnr=31.26, point=93483]Training progress:  89%|████████▉ | 890/1000 [01:38<00:14,  7.80it/s, Loss=0.0307999, psnr=28.49, point=93483]Training progress:  90%|█████████ | 900/1000 [01:38<00:10,  9.35it/s, Loss=0.0307999, psnr=28.49, point=93483]Training progress:  90%|█████████ | 900/1000 [01:40<00:10,  9.35it/s, Loss=0.0365747, psnr=27.56, point=93483]Training progress:  91%|█████████ | 910/1000 [01:40<00:10,  8.30it/s, Loss=0.0365747, psnr=27.56, point=93483]Training progress:  91%|█████████ | 910/1000 [01:40<00:10,  8.30it/s, Loss=0.0359257, psnr=28.92, point=93483]Training progress:  92%|█████████▏| 920/1000 [01:40<00:08,  9.96it/s, Loss=0.0359257, psnr=28.92, point=93483]Training progress:  92%|█████████▏| 920/1000 [01:41<00:08,  9.96it/s, Loss=0.0290795, psnr=31.24, point=93483]Training progress:  93%|█████████▎| 930/1000 [01:41<00:06, 11.44it/s, Loss=0.0290795, psnr=31.24, point=93483]Training progress:  93%|█████████▎| 930/1000 [01:42<00:06, 11.44it/s, Loss=0.0329580, psnr=29.79, point=93483]Training progress:  94%|█████████▍| 940/1000 [01:42<00:06,  9.36it/s, Loss=0.0329580, psnr=29.79, point=93483]Training progress:  94%|█████████▍| 940/1000 [01:43<00:06,  9.36it/s, Loss=0.0471795, psnr=23.94, point=93483]Training progress:  95%|█████████▌| 950/1000 [01:43<00:04, 10.94it/s, Loss=0.0471795, psnr=23.94, point=93483]Training progress:  95%|█████████▌| 950/1000 [01:44<00:04, 10.94it/s, Loss=0.0297174, psnr=32.07, point=93483]Training progress:  96%|█████████▌| 960/1000 [01:44<00:04,  9.10it/s, Loss=0.0297174, psnr=32.07, point=93483]Training progress:  96%|█████████▌| 960/1000 [01:45<00:04,  9.10it/s, Loss=0.0245471, psnr=32.67, point=93483]Training progress:  97%|█████████▋| 970/1000 [01:45<00:02, 10.63it/s, Loss=0.0245471, psnr=32.67, point=93483]Training progress:  97%|█████████▋| 970/1000 [01:46<00:02, 10.63it/s, Loss=0.0307560, psnr=28.47, point=93483]Training progress:  98%|█████████▊| 980/1000 [01:46<00:01, 12.02it/s, Loss=0.0307560, psnr=28.47, point=93483]Training progress:  98%|█████████▊| 980/1000 [01:47<00:01, 12.02it/s, Loss=0.0298043, psnr=30.01, point=93483]Training progress:  99%|█████████▉| 990/1000 [01:47<00:01,  9.58it/s, Loss=0.0298043, psnr=30.01, point=93483]Training progress:  99%|█████████▉| 990/1000 [01:48<00:01,  9.58it/s, Loss=0.0344210, psnr=32.30, point=93483]Training progress: 100%|██████████| 1000/1000 [01:48<00:00, 11.05it/s, Loss=0.0344210, psnr=32.30, point=93483]2026-12-14 14:49:30,759 - INFO: 
+[ITER 999] Saving Gaussians
+Temporal Gaussian points number: 847720, total seeds: 93483 [14/12 14:49:30]
+Temporal Gaussian points number: 847720, total seeds: 93483 [14/12 14:49:30]
+Temporal Gaussian points number: 847720, total seeds: 93483 [14/12 14:49:30]
+Temporal Gaussian points number: 848530, total seeds: 93483 [14/12 14:49:31]
+Temporal Gaussian points number: 848530, total seeds: 93483 [14/12 14:49:31]
+Temporal Gaussian points number: 848530, total seeds: 93483 [14/12 14:49:31]
+Temporal Gaussian points number: 883800, total seeds: 93483 [14/12 14:49:31]
+Temporal Gaussian points number: 883800, total seeds: 93483 [14/12 14:49:31]
+Temporal Gaussian points number: 883800, total seeds: 93483 [14/12 14:49:31]
+Temporal Gaussian points number: 887480, total seeds: 93483 [14/12 14:49:31]
+Temporal Gaussian points number: 887480, total seeds: 93483 [14/12 14:49:31]
+Temporal Gaussian points number: 887480, total seeds: 93483 [14/12 14:49:31]
+Training progress: 100%|██████████| 1000/1000 [01:50<00:00,  9.03it/s, Loss=0.0344210, psnr=32.30, point=93483]
