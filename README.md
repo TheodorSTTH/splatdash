@@ -2,7 +2,19 @@
 
 3D Gaussian splatting from posed photos. Runs on CUDA through [gsplat](https://github.com/nerfstudio-project/gsplat)'s kernels, or on any CPU through a pure-PyTorch renderer (`torch-gsplat/`).
 
-## Quick start
+## Run the web renderer
+
+With Node.js 22.12+ and npm installed, run these commands from the repository root.
+
+```sh
+cd splat-viewer
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173/. See the [viewer README](splat-viewer/README.md) for controls and tests.
+
+## Train a model
 
 ```bash
 uv run splatdash train                    # poster scene, defaults picked for your device
@@ -57,7 +69,7 @@ Defaults follow the 3DGS paper. Two deliberate differences:
 
 ## 4D: our own takes
 
-A CPU-friendly 4D pipeline for the VisLab footage (the simple approach of *Dynamic 3D Gaussians* / *3DGStream*,
+A CPU-friendly 4D pipeline for the Vizlab footage (the simple approach of *Dynamic 3D Gaussians* / *3DGStream*,
 not ClipGStream): the static scene is trained once and frozen; the moving object starts as the visual hull of the
 take's masks, is fitted to the first frame, then moves as one rigid body (rotation + translation) per frame.
 Gaussians keep their index for the whole sequence, so the browser only gets per-frame position/rotation updates.
@@ -81,34 +93,33 @@ Result on take_02 (1/8 resolution, CPU): the bottle rolls ~45 cm across the tabl
 `splat-viewer/public/sequence.gsq` holds ticks 85-225 and `public/scene.ply` the static scene.
 Free per-Gaussian motion (`--motion free`) drifts apart within ~10 frames with 4 cameras on one side.
 
-## Browser viewer
+## Live 3DGS (work in progress)
 
-```bash
-cd splat-viewer && npm install && npm run dev                # http://localhost:5173 (tests: npm test)
-uv run python splat-viewer/backend/stream_server.py          # mock live server (stick figure)
-uv run python splat-viewer/backend/stream_server.py --ply runs/<run>/point_cloud.ply
-uv run python splat-viewer/backend/stream_server.py --sequence splat-viewer/public/sequence.gsq   # replay 4D live
-```
+Setup instructions and test results will be added when the streaming implementation is ready.
 
-Modes: **4D playback** plays a recorded `.gsq` sequence (default `/sequence.gsq`; open it directly with
-`?mode=playback`, other files with `&seq=<url>`) with play/pause (space), frame slider (arrow keys), fps and loop;
-**Static 3DGS** loads a `.ply`/`.spz` by URL (put files in `splat-viewer/public/`), **Live 3DGS** connects
-to `ws://<host>:8765` and applies Gaussian updates as they arrive. URL options: `?ws=ws://host:port`, `?up=y`
-(default `z`, like our captured scenes).
+## Tests and reconstruction results
 
-Live updates are binary messages, one per batch of changes: a 24-byte header, optional `u32` indices, then one
-`float32` block per field that changed (position, scale, rotation `xyzw`, opacity, RGB colour). A message can update
-some fields of some Gaussians in place, add Gaussians (indices at or past the current count) or reset the scene;
-to remove one, set its opacity to 0. The format and the Python encoder are in `src/splatdash/stream.py`
-(`encode_update`, plus `render_values` to convert a trained `GaussianModel`); the browser decoder is
-`splat-viewer/src/networking/protocol.js`. The mock server shows all three kinds of update: a hue shift of every
-colour, a bump that moves/rotates/brightens a subset, and new Gaussians appended every frame.
-
-## Development
+Run from the repository root after installing the viewer dependencies above.
 
 ```bash
 uv run pytest                 # ~40 s on CPU; the CUDA test is skipped without a GPU
 uv run pytest -m "not slow"   # skip the end-to-end training test
+npm --prefix splat-viewer test
 ```
+
+| Test suite | Local result | Coverage |
+| --- | --- | --- |
+| Python (CPU) | 49 passed, 1 CUDA check skipped | Data loading, rendering, training, motion, export and stream messages |
+| [Viewer test results](splat-viewer/README.md#tests) (`npm test`) | 9 passed, 0 failed, 0 skipped in 194.339 ms | Sequence parsing, seeking, looping and Gaussian state updates |
+
+For a visual check, pause the recording and step backwards. The bottle should return to
+its earlier pose while the table stays fixed. The automated viewer tests exercise data
+and playback logic, so they cannot verify what appears on screen.
+
+The [recorded CPU run](report/poster-config.json) trained on `poster` for 1,000 steps at
+1/8 resolution. Across 13 held-out views it averaged **24.71 dB PSNR** and **0.867 SSIM**,
+with 29,905 Gaussians and 2.19 seconds per training step. See the [metrics](report/poster-metrics.json)
+and [render versus photograph](report/poster-comparison.png). These figures describe the static
+scene, independently of the Vizlab tracking results above.
 
 The marimo notebooks in `notebooks/` are the learning path that led here; they don't depend on the package.
