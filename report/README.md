@@ -86,3 +86,6 @@ The horizontal scale has a local origin. To estimate travel, compare the
 centre positions across frames. The fitted centre moves about 47 cm
 horizontally. This estimate comes from the reconstruction and has no
 independent physical measurement for comparison.
+
+## Video (presentation)
+coming soon
