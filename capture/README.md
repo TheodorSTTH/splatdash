@@ -12,7 +12,7 @@ from the `uv` project because PySpin only supports certain Python versions.
 | `debayer.py` | converts a recorded take to `cam0..3/frame_XXXXX.png` |
 | `preview.py` | live 2×2 window for `record.py --preview`: ChArUco detection + per-camera board coverage |
 | `calibrate_charuco.py` | intrinsics + camera poses (table-board frame, metres) from `charuco` + `calib_start` → `calibration.json` |
-| `charuco.json` | the VisLab A4 ChArUco board, in OpenCV terms |
+| `charuco.json` | the Vizlab A4 ChArUco board, in OpenCV terms |
 | `colmap_session.py` | final calibration: COLMAP on phone photos + frame 0 of every take, Blackfly intrinsics fixed, aligned to the table board (metres, z up) |
 | `make_scene.py` | undistorted nerfstudio scenes for training: `static` (background) or one take (+ motion masks) |
 
@@ -113,7 +113,7 @@ python record.py --fps 5 --seconds 90 --name charuco --preview --countdown 10
 
 ## Calibration board
 
-`charuco.json` describes the VisLab A4 ChArUco board (printed label: 7x5, checker 40 mm, marker 30 mm,
+`charuco.json` describes the Vizlab A4 ChArUco board (printed label: 7x5, checker 40 mm, marker 30 mm,
 DICT_4X4). In OpenCV it is `CharucoBoard((5, 7), 0.040, 0.030, DICT_4X4_50)`; the `(7, 5)` order
 finds the markers but no corners. The small 2×2 "Varjo RM01" sheet is not ArUco, so it's only useful as
 static texture.

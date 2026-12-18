@@ -29,7 +29,7 @@ capture PC                                    GPU session (only SSH reachable)
 Run it in the GPU session itself: `/dev/shm` belongs to the container.
 
 ```bash
-cd ClipGStream    # of a checkout with this branch (cgs-live), with the .venv
+cd ClipGStream    # use the ClipGStream GPU environment
 tmux new -d -s live ".venv/bin/python -m live.pipeline --run /dev/shm/clipgs_live/take1 --cams 10 2>&1 \
     | tee /dev/shm/clipgs_live/take1.log"
 tail -f /dev/shm/clipgs_live/take1.log
@@ -299,9 +299,9 @@ Server tests with the fake client:
 | 12 cameras × 25 fps, 30 s | 9,000 frames, 0 repeated images; clips complete about 44 ms after their last frame arrives |
 | 21 cameras, 1 % dropped frames, a camera disconnected 3 s, all cameras paused 2 s | About 5 repeated images per clip from the drops; the disconnected camera's images repeat while clips keep coming; a new segment after the pause; all images decode |
 
-## Not done
+## Validation and remaining limitations
 
-- **Real webcams.** Everything here is tested with N3DV frames re-encoded as 640×480 MJPEG. The things to check with
+- **Real webcams.** The repeatable timing tests used N3DV frames re-encoded as 640×480 MJPEG. The things to check with
   the real rig:
   - whether SfM registers every camera (it needs overlap and texture);
   - whether the distortion estimated from the scene is good enough for these lenses (a checkerboard calibration
@@ -310,8 +310,9 @@ Server tests with the fake client:
 - **Quality of the source clips** on live data. No camera is held out live, and only training-view PSNR is logged,
   about 30 dB.
 - **The viewer in a real browser.** The stream decoding was tested with the viewer's own code under Node: every frame
-  matched the server's checksum, including the live pipeline (clips 0–58), replay wrap-around and slow clients. But
-  no browser was available here, so the rendering, the camera start view and the controls are untested.
+  matched the server's checksum, including the live pipeline (clips 0–58), replay wrap-around and slow clients. The
+  [participant demonstration](../../report/README.md#facial-streaming-demonstration) shows browser rendering.
+  The checksum test does not assess facial detail, controls or camera-to-display latency.
 - **Lower rates.** Most of the rate is the start of each clip, when a clip's new anchors bring new Gaussians.
   Matching those to the previous clip's rows by position, rather than by anchor, would make that a delta too.
 - **Rendering videos afterwards.** `render.py` needs every clip's checkpoints, so use `--keep-history 0` for a run you

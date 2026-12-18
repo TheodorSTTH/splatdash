@@ -7,4 +7,4 @@ gs_model.ply
 gs_model.pth
 # splatdash: downloaded scenes and training outputs
 /data/
-/runs/
+/runs/report/live3d.mov
