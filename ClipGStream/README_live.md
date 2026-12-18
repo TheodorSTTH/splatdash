@@ -6,6 +6,9 @@ This branch (`cgs`) speeds up ClipGStream's per-clip training for live use. On t
 
 Everything below runs from the `ClipGStream/` folder with the project's own virtual environment (`.venv`).
 
+To train from cameras as they record (stream over SSH, calibration from the first clip, then clip after clip),
+see [live/README.md](live/README.md).
+
 ## Quick start
 
 ```bash

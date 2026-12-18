@@ -244,8 +244,9 @@ def readColmapSceneInfo(path, images, eval, lod, frames_start_end=[0,300],llffho
 
     from scene.colmap_dataset import Colmap_Dataset, Colmap_Dataset_from_Blender
 
-    test_num = [i for i in range(len(cam_extrinsics)) if i % llffhold == 0]
-    train_num = [i for i in range(len(cam_extrinsics)) if i % llffhold != 0]
+    # every llffhold-th camera is a test camera; llffhold <= 0: none (live capture trains on every camera)
+    test_num = [i for i in range(len(cam_extrinsics)) if llffhold > 0 and i % llffhold == 0]
+    train_num = [i for i in range(len(cam_extrinsics)) if i not in test_num]
 
     train_exr = [cam_extrinsics[i] for i in range(len(cam_extrinsics)) if i not in test_num] 
     test_exr = [cam_extrinsics[i] for i in range(len(cam_extrinsics)) if i in test_num] 

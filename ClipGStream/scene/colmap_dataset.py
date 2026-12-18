@@ -297,11 +297,12 @@ class Colmap_Dataset(Dataset):
         # Read poses and video file paths.
 
         frame_paths = glob.glob(os.path.join(self.root_dir, "frame*"))  # root_dir 是数据集
-        frame_paths = sorted(frame_paths)
-        # videos = [videos[i] for i in range(len(videos)) if i in self.split] 
-        # breakpoint()
-        if len(frame_paths) < self.final_frame:
-            self.final_frame  = len(frame_paths)
+        # frames by the number in their folder name (frameNNNNNN), not by position in the listing: a live run
+        # (live/server.py) deletes old frames, which would shift every position. Same frames for a complete dataset.
+        by_num = {int(os.path.basename(p)[5:]): p for p in frame_paths if os.path.basename(p)[5:].isdigit()}
+        frame_paths = [by_num[n] for n in range(self.first_frame, self.final_frame) if n in by_num]
+        if len(frame_paths) < self.final_frame - self.first_frame:
+            self.final_frame = self.first_frame + len(frame_paths)
 
         self.N_frames =   self.final_frame - self.first_frame  # len(frame_paths)
         self.val_poses = None
@@ -326,8 +327,8 @@ class Colmap_Dataset(Dataset):
         image_times = []
 
 
-        for index, frame_path in enumerate(frames_paths):   # frame000000  frame000001 .... 
-            if index < self.final_frame and index >= self.first_frame:
+        for index, frame_path in enumerate(frames_paths):   # frame000000  frame000001 .... (load_meta: only first..final)
+            if True:
                 # if self.downsample == 2 :
                 #     image_path = os.path.join( frame_path, "images_2" )
                 # else:

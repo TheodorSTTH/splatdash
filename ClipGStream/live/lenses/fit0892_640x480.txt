@@ -1,0 +1,3 @@
+# DFRobot FIT0892 at 640x480, COLMAP RADIAL: f cx cy k1 k2
+# Estimated by live/sfm.py from 10 cameras (run take3, 2026-12-18; same result for 3 random seeds, 1.2 px error).
+RADIAL 473.26 320 240 -0.3587 0.1068

@@ -28,7 +28,9 @@ export class Splat3DRenderer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(this.renderer.domElement);
 
-    this.spark = new SparkRenderer({ renderer: this.renderer });
+    this.spark = new SparkRenderer({
+      renderer: this.renderer,
+    });
     this.scene.add(this.spark);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
