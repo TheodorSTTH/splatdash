@@ -19,7 +19,7 @@
     align(center)[
       #set par(spacing: 0pt)
       #set block(spacing: 0pt)
-      #image("ntnu-logo.png", width: 6cm)
+      #image("report_picture/ntnu-logo.png", width: 6cm)
       #v(28.5pt)
       #text(size: 17.28pt, smallcaps(department))
       #v(44.7pt)

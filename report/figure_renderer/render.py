@@ -51,7 +51,7 @@ def draw_frame(tick, x, z):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=REPORT)
+    parser.add_argument("--output-dir", type=Path, default=REPORT / "report_picture")
     output = parser.parse_args().output_dir
     positions = read_positions()
     delta = positions[-1].mean(0) - positions[0].mean(0)

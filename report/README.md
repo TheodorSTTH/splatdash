@@ -6,9 +6,9 @@ and [APA bibliography](refs.bib). From the repository root, run
 
 ## Rolling bottle visualisations
 
-[The animation](take02.gif) shows the bottle rolling across the Vizlab table
+[The animation](report_picture/take02.gif) shows the bottle rolling across the Vizlab table
 in `take_02`. It covers 71 frames from tick 85 to tick 225 in steps of two,
-played at approximately 15 frames per second. [The still image](tick155.png)
+played at approximately 15 frames per second. [The still image](report_picture/tick155.png)
 is frame 36, the midpoint of the animation.
 
 Both images are side projections of the fitted 3D model. Each turquoise dot
@@ -63,7 +63,7 @@ The rotation field describes the orientation of each Gaussian's shape.
 
 [render.py](figure_renderer/render.py) reproduces the original NumPy and
 Pillow script. From the repository root, run the following command to
-regenerate `report/take02.gif` and `report/tick155.png`.
+regenerate `report/report_picture/take02.gif` and `report/report_picture/tick155.png`.
 
 ```sh
 uv run python report/figure_renderer/render.py

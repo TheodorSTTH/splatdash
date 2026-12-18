@@ -78,9 +78,11 @@ Gaussians keep their index for the whole sequence, so the browser only gets per-
 # 1. static background (phone photos + empty-table Blackfly frames), ~1 h on a laptop CPU at 1/8 resolution
 uv run splatdash train --scene-dir data/20261213/scenes/static --downscale 8 --steps 2000 --sh-degree 0 \
     --max-gaussians 50000 --output-dir runs/20261213_static_d8
+
 # 2. the bottle in take_02, ticks 85-235 every 2nd frame, ~40 s per frame on CPU; also writes sequence.gsq
 uv run splatdash train4d --take-dir data/20261213/scenes/take_02 \
     --background runs/20261213_static_d8/point_cloud.ply --ticks 85:236:2 --output-dir runs/take_02_4d_d8
+    
 # 3. (re)pack frames for the viewer, e.g. after dropping frames: runs/<run>/frames/*.ply (+ background.ply)
 uv run splatdash pack runs/take_02_4d_d8
 ```
@@ -119,7 +121,7 @@ and playback logic, so they cannot verify what appears on screen.
 The [recorded CPU run](report/poster-config.json) trained on `poster` for 1,000 steps at
 1/8 resolution. Across 13 held-out views it averaged **24.71 dB PSNR** and **0.867 SSIM**,
 with 29,905 Gaussians and 2.19 seconds per training step. See the [metrics](report/poster-metrics.json)
-and [render versus photograph](report/poster-comparison.png). These figures describe the static
+and [render versus photograph](report/report_picture/poster-comparison.png). These figures describe the static
 scene, independently of the Vizlab tracking results above.
 
 The marimo notebooks in `notebooks/` are the learning path that led here; they don't depend on the package.

@@ -16,7 +16,7 @@ TODO: Give the theory needed to follow the report, such as structure from motion
 = Implementation <sec:implementation>
 TODO: Describe the pipeline and the most important design choices.
 
-// Replace the rect with image("report/<screenshot>.png", width: 100%).
+// Replace the rect with image("report/report_picture/<screenshot>.png", width: 100%).
 #figure(
   rect(width: 100%, height: 5cm, stroke: 0.5pt + gray)[
     #align(center + horizon)[TODO: Screenshot]

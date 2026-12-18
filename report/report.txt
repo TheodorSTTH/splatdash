@@ -1,7 +1,7 @@
 #import "template.typ": project
 
 #show: project.with(
-  title: "SplatDash: Towards Real-Time 3D Gaussian Splatting for Dynamic Scenes",
+  title: "SplatDash: Towards Real-Time 3D Gaussian Splatting for Facial and Dynamic Scene Streaming",
   department: "Department of Computer Science",
   course: "IDATT2505 Extended Reality (XR)",
   authors: ("Thelma Duong", "Oscar Kehinde Asplin Martins", "Theodor Strøm-Thrane",),
@@ -118,10 +118,10 @@ of the bottle facing the cardboard backdrop remained difficult to observe.
   grid(
     columns: (1fr, 1fr),
     gutter: 5pt,
-    image("footage_picture/20261217_143234.jpg", width: 100%),
-    image("footage_picture/20261217_143257.jpg", width: 100%),
-    image("footage_picture/20261217_143225.jpg", width: 100%),
-    image("footage_picture/20261217_143342.jpg", width: 100%),
+    image("report_picture/footage_picture/20261217_143234.jpg", width: 100%),
+    image("report_picture/footage_picture/20261217_143257.jpg", width: 100%),
+    image("report_picture/footage_picture/20261217_143225.jpg", width: 100%),
+    image("report_picture/footage_picture/20261217_143342.jpg", width: 100%),
   ),
   kind: image,
   caption: [Vizlab camera rig. The front views show the four tripods and
@@ -133,7 +133,7 @@ The printed patterns on the table provided reference points for calibration.
 experiment described in this report used a rolling bottle.
 
 #figure(
-  image("footage_picture/IMG_4727.JPG", width: 66%),
+  image("report_picture/footage_picture/IMG_4727.JPG", width: 66%),
   caption: [Tabletop detail showing the ChArUco board on the left and
     a second set of markers near the far edge.],
 ) <tabletop>
@@ -184,7 +184,7 @@ This comparison illustrates which details survive when training at low
 resolution.
 
 #figure(
-  image("poster-comparison.png", width: 52%),
+  image("report_picture/poster-comparison.png", width: 52%),
   caption: [CPU reconstruction (left) and held-out photograph (right) for frame 00001 of the poster scene.],
 ) <poster>
 
@@ -197,12 +197,12 @@ through the recording. The table should stay in place as the bottle moves.
 Setup instructions appear in @setup.
 
 The recording uses every second capture tick from 85 through 225. The
-companion animation (`take02.gif`) isolates the motion by showing only the
+companion animation (`report_picture/take02.gif`) isolates the motion by showing only the
 centres of the bottle's Gaussians. Each dot is projected onto a vertical
 plane along the direction of travel. The horizontal scale has a local origin.
 
 #figure(
-  image("tick155.png", width: 90%),
+  image("report_picture/tick155.png", width: 90%),
   caption: [Side projection of the bottle at tick 155, halfway through the recorded roll.],
 ) <bottle>
 
