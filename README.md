@@ -2,6 +2,9 @@
 
 3D Gaussian splatting from posed photos. Runs on CUDA through [gsplat](https://github.com/nerfstudio-project/gsplat)'s kernels, or on any CPU through a pure-PyTorch renderer (`torch-gsplat/`).
 
+The browser can also receive [live updates](#live-facial-and-dynamic-scene-streaming)
+from a local replay server or the separate ClipGStream GPU pipeline.
+
 ## Run the web renderer
 
 With Node.js 22.12+ and npm installed, run these commands from the repository root.
@@ -95,9 +98,44 @@ Result on take_02 (1/8 resolution, CPU): the bottle rolls ~45 cm across the tabl
 `splat-viewer/public/sequence.gsq` holds ticks 85-225 and `public/scene.ply` the static scene.
 Free per-Gaussian motion (`--motion free`) drifts apart within ~10 frames with 4 cameras on one side.
 
-## Live 3DGS (work in progress)
+## Live facial and dynamic scene streaming
 
-Setup instructions and test results will be added when the streaming implementation is ready.
+| Goal | Viewer mode | Input |
+| --- | --- | --- |
+| Test WebSocket updates on a laptop | [Live 3DGS](splat-viewer/README.md#live-3dgs) | Mock animation or recorded bottle sequence |
+| View a participant while the scene is being reconstructed | [Live 4DGS (ClipGStream)](splat-viewer/README.md#live-4dgs-clipgstream) | GPU server processing camera frames or replayed footage |
+
+### Try Live 3DGS locally
+
+Keep the web renderer running. From the repository root in a second terminal run
+
+```sh
+uv run python splat-viewer/backend/stream_server.py --sequence splat-viewer/public/sequence.gsq
+```
+
+Open http://localhost:5173/ and select **Live 3DGS**. The server sends the 71 recorded
+frames at 15 fps, then resets the scene and repeats. Omit `--sequence` and its path
+to generate an animated stick figure instead. Stop the server with Ctrl+C before
+using the same port for ClipGStream.
+
+### Stream a changing scene with ClipGStream
+
+The capture computer sends timestamped JPEGs to the GPU host. The receiver aligns
+the cameras and groups frames into one-second clips at 25 fps. The GPU fits a
+reference scene, then trains successive clips. Each browser receives the full
+scene on connection and compressed Gaussian updates afterwards.
+
+Follow the [GPU setup](ClipGStream/live/README.md#run-it) and
+[capture protocol](ClipGStream/live/PROTOCOL.md) for a camera rig. To try the
+pipeline without cameras, use the [N3DV replay client](ClipGStream/live/fake_client.py)
+with the prepared cooking dataset. See the [facial demonstration](report/README.md#facial-streaming-demonstration)
+for examples of reconstructed head motion.
+
+In the [12-camera N3DV replay](ClipGStream/live/README.md#how-far-behind-the-cameras-it-runs),
+later clips took about 0.98 seconds to train per second of input. Initial calibration
+and training left a backlog of about 25 seconds, or 12.4 seconds with reused calibration.
+These measurements apply to the replay. Camera-to-display delay for the participant
+was not measured.
 
 ## Tests and reconstruction results
 
@@ -113,8 +151,12 @@ npm --prefix splat-viewer test
 | --- | --- | --- |
 | Python (CPU) | 49 passed, 1 CUDA check skipped | Data loading, rendering, training, motion, export and stream messages |
 | [Viewer test results](splat-viewer/README.md#tests) (`npm test`) | 9 passed, 0 failed, 0 skipped in 194.339 ms | Sequence parsing, seeking, looping and Gaussian state updates |
+| [ClipGStream receiver](ClipGStream/live/test_live.py) | 8 passed | JPEG decoding, alignment, dropped frames, disconnections, pauses, cleanup and invalid inputs |
 
-For a visual check, pause the recording and step backwards. The bottle should return to
+Run `python -m live.test_live` from `ClipGStream/` in its configured environment.
+For a connected GPU server, see the [stream checks](splat-viewer/README.md#stream-checks).
+
+For a visual check in **4D playback**, pause the recording and step backwards. The bottle should return to
 its earlier pose while the table stays fixed. The automated viewer tests exercise data
 and playback logic, so they cannot verify what appears on screen.
 

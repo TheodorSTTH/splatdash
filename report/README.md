@@ -1,8 +1,22 @@
 # SplatDash report
 
-The [report source](report.txt) uses the [NTNU Typst template](template.typ)
+The [report source](report.typ) uses the [NTNU Typst template](template.typ)
 and [APA bibliography](refs.bib). From the repository root, run
-`typst compile report/report.txt report/report.pdf` to rebuild the [PDF](report.pdf).
+`typst compile report/report.typ report/report.pdf` to rebuild the [PDF](report.pdf).
+
+## Facial streaming demonstration
+
+The [01:23 still](report_picture/live-83.jpg) and [01:59 still](report_picture/live-119.jpg)
+from `live3d.mov` show the participant and the browser view together. Compare
+the head orientation across frames. The timestamps identify examples of motion
+and cannot establish the delay between capture and display.
+
+The viewer uses [Live 4DGS (ClipGStream)](../splat-viewer/README.md#live-4dgs-clipgstream)
+for this demonstration. The separate Live 3DGS development server can replay
+the bottle sequence without a GPU.
+
+The PDF embeds the JPEGs in `report_picture/` and can be built without the movie.
+The performance measurements come from the [N3DV replay](../ClipGStream/live/README.md).
 
 ## Rolling bottle visualisations
 

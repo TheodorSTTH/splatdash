@@ -1,6 +1,9 @@
 # ClipGStream live pipeline: about 1 s per clip
 
-This branch (`cgs`) speeds up ClipGStream's per-clip training for live use. On the N3DV `sear_steak` (cooking) scene, a
+For camera input, browser streaming and delay measurements, see the
+[live pipeline guide](live/README.md). The benchmarks below measure training time.
+
+The SplatDash implementation speeds up ClipGStream's per-clip training for live use. On the N3DV `sear_steak` (cooking) scene, a
 25-frame source clip now trains in **0.97 s** on one RTX PRO 4500 (Blackwell), down from 2.69 s with the previous
 300-iteration defaults. Rendering quality on the test cameras is 27.8 dB PSNR, against 28.2 dB before.
 

@@ -8,5 +8,6 @@
             "envManager": "ms-python.python:venv",
             "packageManager": "ms-python.python:uv"
         }
-    ]
+    ],
+    "cmake.sourceDirectory": "C:/Users/duong/OneDrive - NTNU/Documents/splatdash/ClipGStream/tiny-cuda-nn-master"
 }

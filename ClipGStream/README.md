@@ -1,6 +1,7 @@
 # ClipGStream (CVPR 2026)
 
-> **Live pipeline (this branch):** about 1 s of training per clip. See [README_live.md](README_live.md).
+> See [live capture and browser streaming](live/README.md) for the SplatDash pipeline.
+> The [training benchmarks](README_live.md) cover the N3DV cooking scene.
 
 ### [Project page](https://liangjie1999.github.io/ClipGStreamWeb/) | [Paper](https://arxiv.org/abs/2604.13746) | [Long 360](https://huggingface.co/datasets/BestWJH/VRU_Basketball/tree/main) | [VRU Dataset](https://huggingface.co/datasets/BestWJH/VRU_Basketball/tree/main)
 > **ClipGStream: Clip-Stream Gaussian Splatting for Any Length and Any Motion

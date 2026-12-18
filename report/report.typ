@@ -12,39 +12,33 @@
 
 = Introduction
 
-In a conventional video, pausing a rolling bottle also fixes the viewer's
-position. In SplatDash, the viewer can pause the roll and move around the
-table. This raises a practical question for extended reality. How well can
-we reconstruct a moving object when all four cameras observe it from one
-side?
+A person in a video call can turn their head, but the viewer cannot
+move around them to see another angle. For extended reality, we wanted
+to give the viewer control of the viewpoint while the person moves.
+How much motion and facial detail can a browser show when the scene
+is reconstructed from several cameras?
 
-We explored this question by recording a bottle rolling across a table in
-NTNU's Vizlab. We represented the room and bottle as collections of coloured,
-partially transparent 3D Gaussians. By separating the bottle from the room,
-we could reconstruct the background once, estimate the bottle's motion and
-replay the result from different viewpoints in a browser.
+We first studied a simpler case in NTNU's Vizlab. Four cameras recorded a
+bottle rolling across a table. We fitted the motion offline so that a viewer
+could pause the roll and move around the reconstruction. We then explored
+a harder problem with a seated participant. Here the scene changes as the
+cameras send images, and the viewer receives updates while training continues.
 
 = Project description
 
 == Background and objectives
 
-We divided the project into three tasks so that we could evaluate each part
-of the system separately.
+We evaluated three parts of SplatDash separately.
 
-+ *Reconstruct a static scene.* We used the Nerfstudio `poster` dataset to
-  compare rendered views with photographs withheld from training @datasets.
-+ *Recover motion.* We used the Vizlab recording to test how long the
-  tracker could follow the bottle while preserving its shape.
-+ *Deliver the scene to a browser.* We measured how much data we could
-  save by sending only the changes between frames.
-
-The proof of concept supports static reconstruction and interactive playback
-of recorded motion. We fit the Vizlab sequence offline before opening it in
-the browser.
-
-To explore the cost of
-fitting motion closer to capture time, we also evaluated an existing GPU
-pipeline, ClipGStream, on a separate cooking sequence @clipgstream @benchmark.
++ *Reconstruct a static scene.* We compared rendered views of the Nerfstudio
+  `poster` scene with photographs withheld from training @datasets.
++ *Recover rigid motion.* We measured how far the tracker followed the bottle
+  and how much data the viewer saved by reusing the stationary room.
++ *Stream a changing scene.* We extended ClipGStream @clipgstream to process
+  incoming camera images and send reconstructed Gaussians to the browser.
+  We examined head motion and facial detail in a recorded demonstration.
+  A separate replay of the N3DV cooking scene provided repeatable measurements
+  of training time, delay and network traffic @live-pipeline.
 
 == Constraints
 
@@ -92,12 +86,16 @@ can produce similar images. When we allowed each Gaussian to move
 independently, the bottle lost its shape within about ten frames @splatdash.
 We therefore treated it as a rigid body.
 
-A rigid transform
-gives every foreground Gaussian the same rotation and translation, preserving
-distances within the object. This makes the bottle easier to track and
-keeps its Gaussian indices stable for playback. A bending object would
-require a more flexible model.
+A single rotation and translation preserve the distances between points
+on the bottle. This assumption breaks down for a face. When a person
+speaks, the lips move relative to the cheeks even if the head stays still.
 
+For the participant demonstration we used ClipGStream's time-dependent
+scene model @clipgstream. It groups Gaussians around reference points
+called anchors. The trainer reuses the reference scene and adds anchors
+to represent changes in later clips. This lets different parts of the
+scene move independently. The model treats the face as part of the scene
+and does not explicitly track landmarks or classify expressions.
 
 = System implementation
 
@@ -153,7 +151,7 @@ cloning and splitting add detail while pruning removes unnecessary
 Gaussians. A limit on the population bounds memory use. When space is
 scarce, the trainer prioritises Gaussians with large gradients @splatdash.
 
-== Motion and delivery
+== Recorded bottle playback
 
 The dynamic trainer freezes the background. It projects candidate 3D
 locations into the camera masks and retains their common volume, called
@@ -165,6 +163,28 @@ The sequence packer writes a GSQ file. The first message sets the entire
 scene. Subsequent messages identify which parameters to replace. The
 browser applies these updates during playback and renders the scene with
 Three.js and Spark @splatdash @sequence.
+
+== From camera frames to the browser
+
+The capture computer sends timestamped JPEG frames over one TCP connection
+per camera through an SSH tunnel. The receiver aligns frames by timestamp
+and groups them into 25-frame clips. At 25 frames per second, each clip
+covers one second. If a camera misses a frame, the receiver can repeat its
+last image. This keeps the other cameras moving forward, although a repeated
+image can place a moving face at different poses in different views @live-pipeline.
+
+The GPU server uses the first clip to estimate camera poses and lens
+distortion with COLMAP, build a dense point cloud and train a reference
+model. A fixed rig can reuse an earlier calibration. As new clips arrive,
+the trainer updates the model and saves a checkpoint for each clip.
+
+The server decodes the trained model into Gaussians and packs each into
+16 bytes for Spark. A browser joining the stream receives a full scene.
+Subsequent WebSocket messages carry compressed changes relative to the
+state held by that browser. If a client falls behind, the server skips
+intermediate frames and sends the latest changes. This limits network
+queuing, although it cannot remove the delay introduced by training
+@live-pipeline.
 
 = Product demonstration
 
@@ -209,6 +229,25 @@ plane along the direction of travel. The horizontal scale has a local origin.
 At the midpoint (@bottle), the neck points up and to the left. Comparing
 this frame with the animation makes it easier to see how the bottle rotates
 as it travels.
+
+== Facial streaming in the browser
+
+The recording `report/live3d.mov` shows a seated participant behind the
+laptop displaying the reconstruction. Compare the participant's head
+with the head on the screen in @face-demo. At 01:23 the participant is
+leaning to one side while the rendered head is closer to upright. At
+01:59 a pronounced tilt is visible on the screen.
+
+#figure(
+  grid(columns: (1fr, 1fr), gutter: 8pt,
+    image("report_picture/live-83.jpg", width: 100%),
+    image("report_picture/live-119.jpg", width: 100%),
+  ),
+  kind: image,
+  caption: [Participant and browser view at 01:23 (left) and 01:59 (right)
+    in the team's recording. These samples show different poses. The interval
+    between them is not a latency measurement.],
+) <face-demo>
 
 = Evaluation and conclusion <evaluation>
 
@@ -257,21 +296,53 @@ timings exclude initial reference training and do not measure end-to-end
 camera-to-browser latency. The scenes and hardware differ, so these figures
 cannot establish a speedup over the Vizlab trainer.
 
-== Live 3DGS
+== Live 3DGS and facial streaming
 
-\[insert info about live3d here\]
+The participant's head outline, upper body and changes in orientation
+are visible in @face-demo. The eye and mouth regions appear blurred and
+fragmented. Filming a display also loses detail, so we cannot attribute
+all of the blur to the reconstruction. The recording demonstrates head
+motion but leaves the accuracy of small expressions and lip movements
+unverified.
+
+To measure processing speed under repeatable conditions, the project team
+replayed the N3DV cooking sequence as 12 camera streams at 640 by 480 pixels
+and 25 frames per second on an RTX PRO 4500 @live-pipeline. The timings in
+@live-delay describe that replay. We did not measure the participant's
+camera-to-display delay.
+
+#figure(
+  table(
+    columns: (1fr, auto, auto),
+    table.header([*Processing stage*], [*New calibration*], [*Reused calibration*]),
+    [First source clip trained], [27 s], [13.4 s],
+    [Approximate backlog during training], [25 s], [12.4 s],
+  ),
+  caption: [Training delay in the N3DV replay. The first row starts when
+    the server receives the complete reference clip.],
+) <live-delay>
+
+Later clips took about 0.98 seconds to train per second of input. This
+explains why the system could keep pace while remaining many seconds
+behind the cameras. Each new clip recovered only about 0.02 seconds of
+the initial backlog. At the default viewer rate of 10 frames per second,
+the replay used about 45 Mbit/s. Increasing the rate to 25 frames per
+second raised traffic to about 120 Mbit/s @live-pipeline.
 
 == Conclusion
 
-SplatDash demonstrates static reconstruction, rigid motion tracking and
-interactive playback of a captured event. The most useful design decision
-was to separate the stationary room from the bottle. It reduced both the
-number of unknowns during tracking and the amount of data sent per frame.
-The remaining weakness is tracking where the bottle approaches the
-backdrop. A useful follow-up would repeat the take with a camera on the
-opposite side and compare foreground-only errors and the last successfully
-tracked tick under the same training budget.
+The bottle experiment showed the value of separating rigid motion from
+the stationary room. Reusing the background reduced the playback payload
+by about 94%, although tracking failed near the backdrop. The participant
+demonstration extended the browser to a changing scene and made head
+motion visible from a virtual viewpoint.
 
+For a conversation, the main challenge is how soon a viewer sees a
+response. Reusing calibration roughly halved the training delay in the
+replay, yet the remaining delay would still disrupt a conversation.
+A follow-up experiment should record a common time reference at capture
+and display, then compare the eyes and mouth against a camera withheld
+from training during a sequence of blinks and spoken phrases.
 
 = Installation and testing <setup>
 
@@ -289,6 +360,41 @@ Open http://localhost:5173/ and select *4D playback*.
 Verify that pausing
 stops the bottle, stepping changes its pose and seeking back restores
 the earlier frame. The background should remain fixed at a fixed viewpoint.
+
+== Running the live pipeline
+
+The viewer offers two streaming modes. *Live 3DGS* uses the separate
+development server in `splat-viewer/backend/`. For the participant
+demonstration use *Live 4DGS (ClipGStream)*. The following example
+reproduces the pipeline with recorded camera input. It requires a Linux
+GPU session with the ClipGStream CUDA environment, a prepared N3DV
+dataset and a fresh run directory @live-pipeline.
+
+From the repository root on the GPU host, build the viewer and start
+the pipeline. The server hosts the built viewer on port 8765.
+
+```bash
+npm --prefix splat-viewer ci
+npm --prefix splat-viewer run build
+cd ClipGStream
+.venv/bin/python -m live.pipeline --cams 12 \
+  --run /dev/shm/clipgs_live/demo
+```
+
+In a second terminal on the GPU host, start the replay from the repository root.
+
+```bash
+cd ClipGStream
+.venv/bin/python -m live.fake_client --src data/n3dv_sear_steak \
+  --cams 12 --frames 300 --seconds 60
+```
+
+Forward port 8765 to the viewing computer with
+`ssh -N -L 8765:127.0.0.1:8765 <gpu-host>` and open http://localhost:8765/.
+After training starts, select a rig camera and check that the scene
+updates as you move the virtual viewpoint. For physical capture, replace
+the replay client with a sender following `ClipGStream/live/PROTOCOL.md`,
+forward port 5000 and set `--cams` to the actual camera count.
 
 == Python setup and static training
 
@@ -320,7 +426,7 @@ The Python suite covers data loading, rendering, training, motion, file
 handling and stream messages. On the test machine, 49 Python tests passed
 and the CUDA test was skipped because no compatible GPU was available.
 
-All nine viewer tests passed (@viewer-tests). The full run took 194.339 ms,
+All nine viewer tests passed again. The original run in @viewer-tests took 194.339 ms,
 including test runner overhead. The individual timings measure test execution,
 not browser rendering speed.
 
@@ -345,6 +451,20 @@ not browser rendering speed.
   kind: table,
   caption: [Viewer tests for sequence playback and Gaussian state updates.],
 ) <viewer-tests>
+
+== Live stream checks
+
+From `ClipGStream/`, run `python -m live.test_live` in the configured
+environment. All eight receiver tests passed locally. They cover JPEG
+handling, time alignment, dropped frames, disconnections, pauses, cleanup
+and invalid inputs. The GPU codec tests run separately with
+`python -m live.test_splats`.
+
+With an active stream, run `npm run check-stream` from `splat-viewer/`.
+The checker compares the decoded scene buffer against the server's
+checksum. The project log reports matching checksums for clips 0 through
+58 @live-pipeline. This checks data delivery. Assessing facial detail
+requires comparing rendered images with camera views.
 
 == Reproducing the Vizlab fit
 
@@ -374,22 +494,20 @@ these later frames for evaluation. The bundled demonstration ends earlier.
 #counter(heading).update(0)
 = Weekly work record
 
-The team recorded 67 hours across weeks 46 to 51. Week 50 accounted for
-29 hours, the largest share of the total.
-
 #figure(
   table(
-    columns: (auto, 1fr, 1fr),
-    table.header([*ISO week*], [*Dates in 2026*], [*Team hours*]),
-    [46], [09 Nov - 15 Nov], [12],
-    [47], [16 Nov - 22 Nov], [6],
-    [48], [23 Nov - 29 Nov], [8],
-    [49], [30 Nov - 06 Dec], [5],
-    [50], [07 Dec - 13 Dec], [29],
-    [51], [14 Dec - 17 Dec], [7],
-    table.cell(colspan: 2)[*Final sum*], [67],
+    columns: (auto, 1fr, 1fr, 1fr, 1fr),
+    align: (left, right, right, right, right),
+    table.header([*Week*], [*Oscar*], [*Thelma*], [*Theodor*], [*Total*]),
+    [46], [4], [4], [4], [12],
+    [47], [0], [6], [0], [6],
+    [48], [1], [7], [0], [8],
+    [49], [4], [1], [2], [7],
+    [50], [23], [0], [6], [29],
+    [51], [7], [7], [22], [36],
+    [*Sum*], [*39*], [*25*], [*34*], [*98*],
   ),
-  caption: [Weekly project hours.],
+  caption: [Weekly project hours per member.],
 )
 
 = Repository, access and source code
@@ -405,7 +523,8 @@ The team recorded 67 hours across weeks 46 to 51. Week 50 accounted for
 - `splat-viewer/src/` — Browser interface, rendering and message decoding
 - `splat-viewer/backend/` — Python WebSocket demonstration server
 - `tests/` — Python regression and integration tests
-- `ClipGStream/` — Separate GPU experiments based on ClipGStream @clipgstream
+- `ClipGStream/` — GPU training based on ClipGStream @clipgstream
+- `ClipGStream/live/` handles camera input, calibration and browser streaming.
 
 The Python modules `stream.py` and `sequence.py` document the binary
 message and recording formats. The viewer decodes these messages in
