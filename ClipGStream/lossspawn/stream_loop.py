@@ -38,6 +38,8 @@ p.add_argument('--last', type=int, help='last clip (required unless --live)')
 p.add_argument('--live', help='live run folder of live/server.py: train its clips as they arrive')
 p.add_argument('--keep_history', type=int, default=3, help='--live: checkpoints of this many earlier clips kept')
 p.add_argument('--idle_timeout', type=float, default=600, help='--live: stop after this long without a new clip')
+p.add_argument('--live_ready', default='json', help='--live: a clip is ready when clips/KKKK.<this> exists '
+               '(json: the server\'s manifest; ready: written by live/undistort.py once its frames are undistorted)')
 p.add_argument('--model', required=True)
 p.add_argument('--ply_dir', required=True)
 p.add_argument('--common', required=True)
@@ -95,6 +97,10 @@ def live_manifest(k):
     return os.path.join(a.live, 'clips', f'{k:04d}.json')
 
 
+def live_ready(k):
+    return os.path.join(a.live, 'clips', f'{k:04d}.{a.live_ready}')
+
+
 def live_wait(k):
     """--live: wait until clip k is complete; its manifest, or None to stop."""
     t, said = time.monotonic(), False
@@ -102,7 +108,7 @@ def live_wait(k):
         if os.path.exists(os.path.join(a.live, 'STOP')):     # checked before every clip, waiting or not
             print(f'[stream] STOP file: stopping before clip {k}', flush=True)
             return None
-        if os.path.exists(live_manifest(k)):
+        if os.path.exists(live_ready(k)):
             break
         if time.monotonic() - t > a.idle_timeout:
             print(f'[stream] no clip {k} for {a.idle_timeout:.0f} s: stopping', flush=True)
@@ -146,7 +152,7 @@ while True:
         man = live_wait(k)
         if man is None:
             break
-        nxt = k + 1 if os.path.exists(live_manifest(k + 1)) else k
+        nxt = k + 1 if os.path.exists(live_ready(k + 1)) else k
         os.environ['CLIPGS_STREAM_LAST'] = str(nxt)   # prefetch clip k+1 only if its frames are all there
     elif k > a.last:
         break

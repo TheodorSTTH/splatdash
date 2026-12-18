@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
-  NewSparkRenderer,
+  SparkRenderer,
   SplatMesh,
   PackedSplats,
 } from "@sparkjsdev/spark";
@@ -26,7 +26,7 @@ export class Splat3DRenderer {
 
     container.appendChild(this.renderer.domElement);
 
-    this.spark = new NewSparkRenderer({
+    this.spark = new SparkRenderer({
       renderer: this.renderer,
     });
     this.scene.add(this.spark);

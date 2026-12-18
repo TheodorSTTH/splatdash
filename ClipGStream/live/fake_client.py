@@ -33,13 +33,35 @@ def strip_dht(data: bytes) -> bytes:
         i += 2 + L
 
 
-def load_frames(src, cams, n_frames, size, quality, cache=None):
+def distortion_map(size, k1, k2, focal_frac=0.54, zoom=1.15):
+    """Synthetic barrel lens for --distort: for every pixel of the distorted image, where it comes from in the
+    dataset's (pinhole) image. The dataset camera's focal is focal_frac * width (N3DV at 640 px: about 347); the
+    simulated lens has zoom x that focal, so the distorted view shows the same scene without blank corners."""
+    import cv2
+    import numpy as np
+    w, h = size
+    K = np.array([[focal_frac * w, 0, w / 2], [0, focal_frac * w, h / 2], [0, 0, 1]])
+    Kd = K.copy()
+    Kd[0, 0] *= zoom
+    Kd[1, 1] *= zoom
+    u, v = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    pts = cv2.undistortPoints(np.stack([u, v], -1).reshape(-1, 1, 2), Kd, np.array([k1, k2, 0, 0]))
+    pts = pts.reshape(-1, 2)
+    mx = (pts[:, 0] * K[0, 0] + K[0, 2]).reshape(h, w).astype(np.float32)
+    my = (pts[:, 1] * K[1, 1] + K[1, 2]).reshape(h, w).astype(np.float32)
+    return mx, my
+
+
+def load_frames(src, cams, n_frames, size, quality, cache=None, distort=None):
     """frames[cam][k]: the stream's MJPEG frames (re-encoded at size, Huffman tables removed). With cache, the encoded
-    frames are kept in <cache>/<src name>-<w>x<h>-q<quality>/camXX/NNNNNN.jpg for the next run."""
+    frames are kept in <cache>/<src name>-<w>x<h>-q<quality>[-d<k1>_<k2>]/camXX/NNNNNN.jpg for the next run.
+    distort (k1, k2): pass the frames through a synthetic barrel lens (distortion_map), to test calibration."""
     from PIL import Image
     cdir = None
+    dmap = distortion_map(size, *distort) if distort else None
     if cache:
-        cdir = os.path.join(cache, f'{os.path.basename(os.path.normpath(src))}-{size[0]}x{size[1]}-q{quality}')
+        cdir = os.path.join(cache, f'{os.path.basename(os.path.normpath(src))}-{size[0]}x{size[1]}-q{quality}'
+                            + (f'-d{distort[0]:g}_{distort[1]:g}' if distort else ''))
     frames = [[] for _ in range(cams)]
     for f in range(n_frames):
         d = os.path.join(src, f'frame{f:06d}', 'images')
@@ -52,7 +74,12 @@ def load_frames(src, cams, n_frames, size, quality, cache=None):
             im = Image.open(os.path.join(d, name))
             im.draft('RGB', size)                 # DCT-domain downscale first: fast
             b = io.BytesIO()
-            im.convert('RGB').resize(size).save(b, 'JPEG', quality=quality)
+            im = im.convert('RGB').resize(size)
+            if dmap is not None:
+                import cv2
+                import numpy as np
+                im = Image.fromarray(cv2.remap(np.asarray(im), *dmap, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
+            im.save(b, 'JPEG', quality=quality)
             frames[c].append(strip_dht(b.getvalue()))
             if cp:
                 os.makedirs(os.path.dirname(cp), exist_ok=True)
@@ -142,12 +169,14 @@ def main():
                    help='cam:at:for (seconds): the camera disconnects at `at` for `for` seconds; repeatable')
     p.add_argument('--pause', action='append', default=[], type=lambda s: tuple(float(x) for x in s.split(':')),
                    help='at:for (seconds): every camera stops sending; repeatable')
+    p.add_argument('--distort', type=lambda s: tuple(float(x) for x in s.split(':')), metavar='K1:K2',
+                   help='simulate barrel lenses (e.g. -0.25:0.05) to test the calibration of distortion')
     p.add_argument('--host', default='127.0.0.1')
     p.add_argument('--port', type=int, default=P.DEFAULT_PORT)
     a = p.parse_args()
     a.kill = [(int(c), at, dur) for c, at, dur in a.kill]
     t = time.time()
-    frames = load_frames(a.src, a.cams, a.frames, a.size, a.quality, a.cache)
+    frames = load_frames(a.src, a.cams, a.frames, a.size, a.quality, a.cache, a.distort)
     kb = sum(map(len, frames[0])) / len(frames[0]) / 1e3
     print(f'{a.cams} cams x {a.frames} frames loaded in {time.time() - t:.1f} s, {kb:.0f} kB/frame '
           f'({a.cams * a.fps * kb * 8 / 1e3:.0f} Mbit/s)', flush=True)

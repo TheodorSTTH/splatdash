@@ -110,6 +110,11 @@ class Pipeline:
             if name in allowed_done or name == 'sfm':      # sfm is waited for where it runs
                 continue
             rc = p.poll()
+            if rc is not None and name == 'splats':        # the viewer stream is not worth stopping training for
+                if not getattr(self, 'splats_warned', False):
+                    self.log(f'WARNING: the splat viewer server exited ({rc}); training goes on. See logs/splats.log')
+                    self.splats_warned = True
+                continue
             if rc is not None:
                 tail = open(os.path.join(self.logs, f'{name}.log')).read().splitlines()[-15:]
                 raise RuntimeError(f'{name} exited ({rc}) unexpectedly; last lines of logs/{name}.log:\n  '
@@ -143,6 +148,10 @@ class Pipeline:
         self.spawn('clip0', [PY, '-m', 'live.warm', '--go', self.go_ref, '--parent', me], ref_env(a))
         self.spawn('stream', [PY, '-m', 'live.warm', '--go', self.go_stream, '--parent', me], stream_env(a))
         self.log(f'server on 127.0.0.1:{a.port} for {a.cams} cameras -> {self.run}; training processes warming up')
+        if a.viewer_port:
+            self.spawn('splats', [PY, '-m', 'live.splat_server', '--run', self.run, '--port', str(a.viewer_port),
+                                  '--fps', str(a.viewer_fps)], nice=10)
+            self.log(f'viewer on http://127.0.0.1:{a.viewer_port} (live/splat_server.py; log: logs/splats.log)')
 
     def calibrate(self):
         a = self.a
@@ -159,8 +168,9 @@ class Pipeline:
             self.log(f'calibration from {a.calib}')
         else:
             argv = [PY, '-m', 'live.sfm', '--run', self.run, '--pm-iterations', str(a.pm_iterations),
-                    '--max-points', str(a.ref_anchors)] + \
-                (['--shared-intrinsics'] if a.shared_intrinsics else [])
+                    '--max-points', str(a.ref_anchors), '--camera-model', a.camera_model] + \
+                (['--lens', os.path.abspath(a.lens)] if a.lens else []) + \
+                (['--per-camera-intrinsics'] if a.per_camera_intrinsics else [])
             p = self.spawn('sfm', argv)
             self.wait_for('SfM + dense cloud', lambda: p.poll() is not None, allowed_done=('sfm',), every=0)
             out = open(os.path.join(self.logs, 'sfm.log')).read()
@@ -170,6 +180,12 @@ class Pipeline:
                 if line.startswith('[sfm]'):
                     self.log(line[6:])
         self.mark('calibrated')
+        self.ready_ext = 'json'          # a clip is ready for training when clips/KKKK.<this> exists
+        if os.path.exists(os.path.join(self.run, 'sparse', '0', 'undistort.json')):
+            self.spawn('undistort', [PY, '-m', 'live.undistort', '--run', self.run, '--parent', str(os.getpid())],
+                       nice=10)
+            self.ready_ext = 'ready'
+            self.log('lens distortion: frames are undistorted as they arrive (live/undistort.py, logs/undistort.log)')
         from plyfile import PlyData
         n = PlyData.read(os.path.join(self.run, 'plys', '0.ply'))['vertex'].count
         self.ratio = max(1, -(-n // a.ref_anchors))     # live/sfm.py already capped it; a --calib cloud may not be
@@ -184,6 +200,8 @@ class Pipeline:
 
     def train_clip0(self):
         a = self.a
+        r0 = os.path.join(self.run, 'clips', f'0000.{self.ready_ext}')
+        self.wait_for('clip 0 undistorted', lambda: os.path.exists(r0))
         argv = ['lossspawn/train_curves.py', os.path.join(self.model, 'curves'), 'trainReferenceClip.py',
                 '--iterations', str(a.ref_it), *self.dataset_args(), '--configs', a.ref_config,
                 '--ratio', str(self.ratio), '--ply_path', os.path.join(self.model, 'plys'),
@@ -205,7 +223,8 @@ class Pipeline:
         argv = ['lossspawn/train_carry.py', os.path.join(self.model, 'curves'), 'lossspawn/stream_loop.py',
                 '--first', '1', '--live', self.run, '--model', self.model,
                 '--ply_dir', os.path.join(self.model, 'plys'), '--common', shlex.join(common), '--spawn', spawn,
-                '--keep_history', str(a.keep_history), '--idle_timeout', str(a.idle_timeout)]
+                '--keep_history', str(a.keep_history), '--idle_timeout', str(a.idle_timeout),
+                '--live_ready', self.ready_ext]
         write_go(self.go_stream, dict(argv=argv))
         self.log('training clips 1, 2, ... as they arrive (status every 10 s; Ctrl-C to stop)')
         last_k, t_status = 0, time.time()
@@ -264,9 +283,17 @@ def main():
     p.add_argument('--cams', type=int, required=True)
     p.add_argument('--fps', type=float, default=25)
     p.add_argument('--port', type=int, default=5000)
+    p.add_argument('--viewer-port', type=int, default=8765,
+                   help='serve the trained splats to browsers here (live/splat_server.py); 0: no viewer')
+    p.add_argument('--viewer-fps', type=float, default=10, help='frames per second sent to viewers')
     p.add_argument('--calib', help='finished calibration to use instead of SfM on clip 0: folder with sparse/0 and '
                                    'plys/0.ply, cameras in cam_id order, at N3DV scale (e.g. <earlier run>)')
-    p.add_argument('--shared-intrinsics', action='store_true', help='SfM: one focal length for all cameras')
+    p.add_argument('--lens', help='SfM: known lens file, kept fixed (e.g. live/lenses/fit0892_640x480.txt)')
+    p.add_argument('--camera-model', default='RADIAL', choices=('PINHOLE', 'SIMPLE_RADIAL', 'RADIAL', 'OPENCV'),
+                   help='SfM lens model: RADIAL estimates each lens\'s distortion from the scene and the frames are '
+                        'undistorted before training (live/undistort.py); PINHOLE: no distortion')
+    p.add_argument('--per-camera-intrinsics', action='store_true',
+                   help='SfM: a lens per camera (default: one lens shared by all cameras)')
     p.add_argument('--pm-iterations', type=int, default=3, help='dense cloud patch-match iterations (2: 2.6 s faster, '
                                                                 '-0.4 dB on clip 0)')
     p.add_argument('--train-scale', type=int, default=1,
