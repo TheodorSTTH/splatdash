@@ -1,3 +1,4 @@
 # PySpin is not on PyPI: install the spinnaker_python wheel from Teledyne first (see README.md).
 numpy
 opencv-python
+pycolmap==4.2.1  # colmap_session.py / make_scene.py only

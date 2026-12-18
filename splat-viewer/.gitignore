@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# recorded 4D sequences (uv run splatdash pack); only the demo sequence is committed
+public/*.gsq
+!public/sequence.gsq

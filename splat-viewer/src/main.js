@@ -4,6 +4,8 @@ import { Splat3DRenderer } from "./renderers/Splat3DRenderer.js";
 import { Splat2DRenderer } from "./renderers/Splat2DRenderer.js";
 import { LiveSplatRenderer } from "./renderers/LiveSplatRenderer.js";
 import { LiveSplatStream } from "./networking/LiveSplatStream.js";
+import { SplatStream } from "./networking/SplatStream.js";
+import { parseSequence, SequencePlayer } from "./networking/sequence.js";
 
 const viewport = document.getElementById("viewport");
 const modeSelect = document.getElementById("mode");
@@ -13,16 +15,52 @@ const resetButton = document.getElementById("reset-camera");
 const statusElement = document.getElementById("status");
 const statsElement = document.getElementById("stats");
 const liveCameraSelect = document.getElementById("live-camera");
+
+const playbackBar = document.getElementById("playback");
+const playButton = document.getElementById("play-pause");
+const frameSlider = document.getElementById("frame-slider");
+const frameLabel = document.getElementById("frame-label");
+const fpsInput = document.getElementById("fps");
+const loopInput = document.getElementById("loop");
+
+// URL options: ?ws3d=ws://host:port (Live 3DGS)
+//              ?wscgs=ws://host:port/ws (ClipGStream)
+//              ?ws=<url> (shared WebSocket override)
+//              &up=y (default z, like our captured scenes)
+//              ?mode=playback&seq=/sequence.gsq
+//              ?mode=cgs (open ClipGStream directly)
 const params = new URLSearchParams(location.search);
 
-// The splat stream (ClipGStream/live/splat_server.py) is at /ws of the page's own server: the splat server
-// serves the built viewer itself, and `npm run dev` proxies /ws to it (vite.config.js). ?ws=<url> overrides.
-const LIVE_WS_URL = params.get("ws") ??
-  `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+const defaultUrls = {
+  "3d": sceneInput.value,
+  playback: params.get("seq") ?? "/sequence.gsq",
+};
+
+const wsProtocol =
+  location.protocol === "https:" ? "wss" : "ws";
+
+// Live 3DGS reconstruction stream, on port 8765 by default.
+const LIVE_3D_WS_URL =
+  params.get("ws3d") ??
+  params.get("ws") ??
+  `${wsProtocol}://${location.hostname || "localhost"}:8765`;
+
+// The splat stream (ClipGStream/live/splat_server.py) is at /ws
+// of the page's own server: the splat server serves the built
+// viewer itself, and `npm run dev` proxies /ws to it
+// (vite.config.js). ?wscgs=<url> or ?ws=<url> overrides.
+const CGS_WS_URL =
+  params.get("wscgs") ??
+  params.get("ws") ??
+  `${wsProtocol}://${location.host}/ws`;
+
+const upAxis = params.get("up") === "y" ? "y" : "z";
 
 let activeRenderer = null;
 let stream = null;
+let player = null;
 let currentMode = null;
+let currentModeUrl = "3d";
 let generation = 0;
 
 let frames = 0;
@@ -30,14 +68,25 @@ let lastStatsTime = performance.now();
 let renderFPS = 0;
 let lastLiveFrame = null;
 let liveBytesAt = { t: performance.now(), bytes: 0, mbps: 0 };
+let liveStats = "";
 
 function setStatus(message) {
   statusElement.textContent = message;
 }
 
 function cleanup() {
-  stream?.disconnect();
+  const previousStream = stream;
   stream = null;
+
+  previousStream?.disconnect();
+
+  player = null;
+  playbackBar.hidden = true;
+
+  // Reset live streaming statistics.
+  lastLiveFrame = null;
+  liveBytesAt = { t: performance.now(), bytes: 0, mbps: 0 };
+  liveStats = "";
 
   activeRenderer?.dispose();
   activeRenderer = null;
@@ -52,6 +101,7 @@ async function switchMode(mode) {
   cleanup();
   currentMode = mode;
 
+  // Static 2DGS demo.
   if (mode === "2d") {
     activeRenderer = new Splat2DRenderer(viewport);
     activeRenderer.loadDemo();
@@ -64,17 +114,28 @@ async function switchMode(mode) {
     return;
   }
 
-  sceneInput.disabled = mode !== "3d";
-  loadButton.disabled = mode !== "3d";
+  // Static 3DGS and recorded playback require a scene URL.
+  const usesUrl = mode === "3d" || mode === "playback";
+
+  if (usesUrl && mode !== currentModeUrl) {
+    sceneInput.value = defaultUrls[mode];
+    currentModeUrl = mode;
+  }
+
+  sceneInput.disabled = !usesUrl;
+  loadButton.disabled = !usesUrl;
   resetButton.disabled = false;
 
-  if (mode === "live") {
-    startLive();
+  // ClipGStream uses its own dedicated renderer.
+  if (mode === "cgs") {
+    startClipGStream();
     return;
   }
 
-  activeRenderer = new Splat3DRenderer(viewport);
+  // The remaining modes use the standard 3DGS renderer.
+  activeRenderer = new Splat3DRenderer(viewport, { up: upAxis });
 
+  // Static 3DGS.
   if (mode === "3d") {
     setStatus("Loading 3D Gaussian scene...");
 
@@ -90,50 +151,200 @@ async function switchMode(mode) {
         setStatus(`Failed to load scene: ${error.message}`);
       }
     }
+
+    return;
+  }
+
+  // Recorded 4D sequence playback.
+  if (mode === "playback") {
+    setStatus(`Loading ${sceneInput.value}...`);
+
+    try {
+      const response = await fetch(sceneInput.value);
+
+      if (!response.ok) {
+        throw new Error(`${response.status} ${response.statusText}`);
+      }
+
+      const sequence = parseSequence(await response.arrayBuffer());
+
+      if (token !== generation) return;
+
+      player = new SequencePlayer(activeRenderer, sequence, showFrame);
+      player.loop = loopInput.checked;
+      fpsInput.value = player.fps;
+      frameSlider.max = String(player.length - 1);
+
+      playbackBar.hidden = false;
+      activeRenderer.resize();
+
+      player.seek(0);
+      setPlaying(true);
+
+      setStatus(`4D sequence: ${player.length} frames at ${player.fps} fps`);
+    } catch (error) {
+      if (token === generation) {
+        console.error(error);
+        setStatus(`Failed to load sequence: ${error.message}`);
+      }
+    }
+
+    return;
+  }
+
+  // Live 3DGS reconstruction.
+  if (mode === "live") {
+    startLive3D();
   }
 }
 
-function startLive() {
-  const renderer = new LiveSplatRenderer(viewport);
-  activeRenderer = renderer;
+// Live 3DGS streaming from main.
+function startLive3D() {
+  setStatus("Connecting to live reconstruction...");
+
   lastLiveFrame = null;
-  stream = new LiveSplatStream(
-    LIVE_WS_URL,
-    {
-      onHello(hello) {
-        renderer.setHello(hello);
-        liveCameraSelect.replaceChildren(
-          new Option("Start view (R)", "start"),
-          ...hello.cameras.map((c, i) => new Option(`${c.name}${i < 10 ? ` (${(i + 1) % 10})` : ""}`, String(i)))
-        );
-        liveCameraSelect.hidden = false;
-        setStatus(`Connected: ${hello.cameras.length} rig cameras, ${hello.frames_per_clip} frames per second. ` +
-          "Drag to look, WASD to move, Q/E down/up, Shift faster, wheel: speed, 1-9/0: rig cameras");
-      },
-      onResize(capacityRows) {
-        renderer.setBuffer(stream.buffer, capacityRows);
-      },
-      onFrame(h) {
-        lastLiveFrame = h;
-      },
-      onStatus: setStatus,
-    },
-    { verify: params.has("verify") }
+  liveStats = "";
+
+  const renderer = activeRenderer;
+  const token = generation;
+
+  stream = new SplatStream(
+    LIVE_3D_WS_URL,
+    (update) => {
+      if (token !== generation || activeRenderer !== renderer) return;
+
+      renderer.applyUpdate(update);
+      lastLiveFrame = update.frame;
+    }
   );
+
   stream.connect();
 }
 
+// Live 4DGS streaming from cgs-live (ClipGStream).
+function startClipGStream() {
+  const renderer = new LiveSplatRenderer(viewport);
+  activeRenderer = renderer;
+
+  const token = generation;
+
+  lastLiveFrame = null;
+  liveBytesAt = { t: performance.now(), bytes: 0, mbps: 0 };
+
+  setStatus("Connecting to ClipGStream...");
+
+  stream = new LiveSplatStream(
+    CGS_WS_URL,
+    {
+      onHello(hello) {
+        if (token !== generation || activeRenderer !== renderer) return;
+
+        renderer.setHello(hello);
+
+        liveCameraSelect.replaceChildren(
+          new Option("Start view (R)", "start"),
+          ...hello.cameras.map(
+            (c, i) =>
+              new Option(
+                `${c.name}${i < 10 ? ` (${(i + 1) % 10})` : ""}`,
+                String(i)
+              )
+          )
+        );
+
+        liveCameraSelect.hidden = false;
+
+        setStatus(
+          `Connected: ${hello.cameras.length} rig cameras, ` +
+          `${hello.frames_per_clip} frames per clip. ` +
+          "Drag to look, WASD to move, Q/E down/up, " +
+          "Shift faster, wheel: speed, 1-9/0: rig cameras"
+        );
+      },
+
+      onResize(capacityRows) {
+        if (token !== generation || activeRenderer !== renderer) return;
+
+        renderer.setBuffer(stream.buffer, capacityRows);
+      },
+
+      onFrame(h) {
+        if (token !== generation || activeRenderer !== renderer) return;
+
+        lastLiveFrame = h;
+      },
+
+      onStatus(message) {
+        if (token !== generation || activeRenderer !== renderer) return;
+
+        setStatus(message);
+      },
+    },
+    { verify: params.has("verify") }
+  );
+
+  stream.connect();
+}
+
+// ClipGStream rig camera selection.
 liveCameraSelect.addEventListener("change", () => {
   const v = liveCameraSelect.value;
+
   if (!(activeRenderer instanceof LiveSplatRenderer)) return;
+
   if (v === "start") activeRenderer.resetCamera();
   else activeRenderer.goToCamera(Number(v));
+
   activeRenderer.renderer.domElement.focus();
 });
 
 loadButton.addEventListener("click", async () => {
-  if (currentMode !== "3d") return;
-  await switchMode("3d");
+  if (currentMode !== "3d" && currentMode !== "playback") return;
+
+  defaultUrls[currentMode] = sceneInput.value;
+  await switchMode(currentMode);
+});
+
+// Recorded 4D playback controls.
+function showFrame(index) {
+  if (!player) return;
+
+  frameSlider.value = String(index);
+  frameLabel.textContent = `${index + 1}/${player.length} (tick ${player.frame})`;
+}
+
+function setPlaying(playing) {
+  if (!player) return;
+
+  player.playing = playing;
+  playButton.textContent = playing ? "Pause" : "Play";
+}
+
+playButton.addEventListener("click", () => setPlaying(!player?.playing));
+
+frameSlider.addEventListener("input", () => {
+  setPlaying(false);
+  player?.seek(Number(frameSlider.value));
+});
+
+fpsInput.addEventListener("change", () => {
+  if (player) player.fps = Math.max(1, Number(fpsInput.value) || 15);
+});
+
+loopInput.addEventListener("change", () => {
+  if (player) player.loop = loopInput.checked;
+});
+
+window.addEventListener("keydown", (event) => {
+  if (!player || event.target instanceof HTMLInputElement) return;
+
+  if (event.code === "Space") {
+    event.preventDefault();
+    setPlaying(!player.playing);
+  } else if (event.code === "ArrowRight" || event.code === "ArrowLeft") {
+    setPlaying(false);
+    player.seek(player.index + (event.code === "ArrowRight" ? 1 : -1));
+  }
 });
 
 resetButton.addEventListener("click", () => {
@@ -148,12 +359,24 @@ window.addEventListener("resize", () => {
   activeRenderer?.resize();
 });
 
+let lastAnimate = performance.now();
+
 function animate(now) {
   requestAnimationFrame(animate);
 
+  // Live 4DGS (ClipGStream): advance the live stream.
   if (stream instanceof LiveSplatStream && stream.tick(now)) {
     activeRenderer?.updateSplats?.(stream.rows);
   }
+
+  // Recorded 4D playback: advance the sequence.
+  player?.tick((now - lastAnimate) / 1000);
+
+  if (player && !player.playing) setPlaying(false); // reached the end without loop
+
+  lastAnimate = now;
+
+  // Render whichever mode is currently active.
   activeRenderer?.render();
 
   frames++;
@@ -167,23 +390,65 @@ function animate(now) {
     lastStatsTime = now;
 
     let liveInfo = "";
-    if (currentMode === "live" && stream) {
+
+    // ClipGStream streaming statistics.
+    if (stream instanceof LiveSplatStream) {
       const t = performance.now();
-      liveBytesAt.mbps = (8 * (stream.bytes - liveBytesAt.bytes)) / ((t - liveBytesAt.t) * 1000);
-      liveBytesAt = { t, bytes: stream.bytes, mbps: liveBytesAt.mbps };
+
+      liveBytesAt.mbps =
+        (8 * (stream.bytes - liveBytesAt.bytes)) /
+        ((t - liveBytesAt.t) * 1000);
+
+      liveBytesAt = {
+        t,
+        bytes: stream.bytes,
+        mbps: liveBytesAt.mbps,
+      };
+
       const h = lastLiveFrame;
+
       liveInfo = h
-        ? ` | clip ${h.clip} frame ${h.frame} | ${(stream.rows / 1000).toFixed(0)}k splats` +
-          ` | ${liveBytesAt.mbps.toFixed(1)} Mbit/s | ${stream.stats.fulls} full` +
-          (stream.verify ? ` | crc errors ${stream.stats.crcErrors}` : "")
+        ? ` | clip ${h.clip} frame ${h.frame}` +
+          ` | ${(stream.rows / 1000).toFixed(0)}k splats` +
+          ` | ${liveBytesAt.mbps.toFixed(1)} Mbit/s` +
+          ` | ${stream.stats.fulls} full` +
+          (stream.verify
+            ? ` | crc errors ${stream.stats.crcErrors}`
+            : "")
         : " | waiting for frames";
     }
 
+    // Live 3DGS reconstruction statistics.
+    else if (stream instanceof SplatStream) {
+      const { messages, bytes } = stream.takeStats();
+
+      liveStats =
+        ` | ${messages} msg/s, ${(bytes / 1e6).toFixed(2)} MB/s`;
+
+      liveInfo = ` | Frame: ${lastLiveFrame ?? "--"}${liveStats}`;
+    }
+
+    // Gaussian count for the active renderer.
+    const count = activeRenderer?.splatCount;
+    const countInfo = count
+      ? ` | Gaussians: ${count.toLocaleString()}`
+      : "";
+
     statsElement.textContent =
-      `FPS: ${renderFPS}${liveInfo}`;
+      `FPS: ${renderFPS}${countInfo}${liveInfo}`;
   }
 }
 
 requestAnimationFrame(animate);
-if (params.get("mode")) modeSelect.value = params.get("mode");
+
+if (params.get("mode")) {
+  const requestedMode = params.get("mode");
+
+  if (Array.from(modeSelect.options).some(
+    (option) => option.value === requestedMode
+  )) {
+    modeSelect.value = requestedMode;
+  }
+}
+
 switchMode(modeSelect.value);

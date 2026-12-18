@@ -1,0 +1,23 @@
+{
+  "scene": "poster",
+  "data_dir": "data",
+  "scene_dir": null,
+  "output_dir": null,
+  "device": "auto",
+  "downscale": 8,
+  "steps": 1000,
+  "seed": 0,
+  "test_every": 8,
+  "sh_degree": 3,
+  "sh_degree_interval": 1000,
+  "ssim_lambda": 0.2,
+  "densify": true,
+  "max_gaussians": 30000,
+  "lr_means": 0.00016,
+  "lr_means_final_ratio": 0.01,
+  "lr_quats": 0.001,
+  "lr_scales": 0.005,
+  "lr_opacities": 0.05,
+  "lr_sh0": 0.0025,
+  "lr_shN": 0.000125
+}

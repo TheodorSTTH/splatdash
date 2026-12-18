@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check-stream": "node scripts/check-stream.mjs"
+    "test": "node --test"
   },
   "devDependencies": {
     "vite": "^8.3.6"
