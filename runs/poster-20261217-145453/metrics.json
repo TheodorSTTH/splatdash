@@ -1,0 +1,8 @@
+{
+  "psnr": 24.7092405465933,
+  "ssim": 0.867321674640362,
+  "num_gaussians": 29905,
+  "num_test_images": 13,
+  "seconds_per_step": 2.187332380399981,
+  "device": "cpu"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "splatdash",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix splat-viewer run dev",
+    "live3d": "npm --prefix splat-viewer run live3d --"
+  }
+}

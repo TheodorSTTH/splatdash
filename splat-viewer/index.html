@@ -9,13 +9,14 @@
     <div id="app">
       <header>
         <h1>SplatDash</h1>
-        <select id="mode">
-          <option value="3d">Static 3DGS</option>
+        <select id="mode" aria-label="Viewer mode">
           <option value="2d">Static 2DGS</option>
+          <option value="3d" selected>Static 3DGS</option>
           <option value="live">Live 3DGS</option>
-          <option value="playback">4D playback</option>
-          <option value="cgs">Live 4DGS (ClipGStream)</option>
+          <option value="4d">Live 4DGS</option>
         </select>
+        <button id="source" hidden>Connect ClipGStream</button>
+        <button id="retry" hidden>Reconnect</button>
         <input id="scene-url" value="/scene.ply" />
         <button id="load-scene">Load scene</button>
         <button id="reset-camera">Reset camera</button>

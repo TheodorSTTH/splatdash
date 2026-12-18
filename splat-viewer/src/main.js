@@ -9,6 +9,8 @@ import { parseSequence, SequencePlayer } from "./networking/sequence.js";
 
 const viewport = document.getElementById("viewport");
 const modeSelect = document.getElementById("mode");
+const sourceButton = document.getElementById("source");
+const retryButton = document.getElementById("retry");
 const sceneInput = document.getElementById("scene-url");
 const loadButton = document.getElementById("load-scene");
 const resetButton = document.getElementById("reset-camera");
@@ -100,6 +102,13 @@ async function switchMode(mode) {
 
   cleanup();
   currentMode = mode;
+  const fourD = mode === "playback" || mode === "cgs";
+  modeSelect.value = fourD ? "4d" : mode;
+  sourceButton.hidden = !fourD;
+  sourceButton.textContent = mode === "cgs" ? "Play recording" : "Connect ClipGStream";
+  retryButton.hidden = true;
+  sceneInput.hidden = loadButton.hidden = mode !== "3d" && mode !== "playback";
+  statsElement.textContent = "";
 
   // Static 2DGS demo.
   if (mode === "2d") {
@@ -181,7 +190,7 @@ async function switchMode(mode) {
       player.seek(0);
       setPlaying(true);
 
-      setStatus(`4D sequence: ${player.length} frames at ${player.fps} fps`);
+      setStatus(`Recorded 4D sequence: ${player.length} frames at ${player.fps} fps`);
     } catch (error) {
       if (token === generation) {
         console.error(error);
@@ -215,6 +224,12 @@ function startLive3D() {
 
       renderer.applyUpdate(update);
       lastLiveFrame = update.frame;
+    },
+    setStatus,
+    () => {
+      if (token !== generation) return;
+      retryButton.hidden = false;
+      setStatus("Live 3DGS offline. Run npm run live3d in splat-viewer, then reconnect.");
     }
   );
 
@@ -236,6 +251,11 @@ function startClipGStream() {
   stream = new LiveSplatStream(
     CGS_WS_URL,
     {
+      onClose() {
+        if (token !== generation) return;
+        retryButton.hidden = false;
+        setStatus("ClipGStream offline. Check the GPU server and SSH tunnel, or play the recording.");
+      },
       onHello(hello) {
         if (token !== generation || activeRenderer !== renderer) return;
 
@@ -352,7 +372,15 @@ resetButton.addEventListener("click", () => {
 });
 
 modeSelect.addEventListener("change", () => {
-  switchMode(modeSelect.value);
+  switchMode(modeSelect.value === "4d" ? "playback" : modeSelect.value);
+});
+
+sourceButton.addEventListener("click", () => {
+  switchMode(currentMode === "cgs" ? "playback" : "cgs");
+});
+
+retryButton.addEventListener("click", () => {
+  switchMode(currentMode);
 });
 
 window.addEventListener("resize", () => {
@@ -441,14 +469,9 @@ function animate(now) {
 
 requestAnimationFrame(animate);
 
-if (params.get("mode")) {
-  const requestedMode = params.get("mode");
-
-  if (Array.from(modeSelect.options).some(
-    (option) => option.value === requestedMode
-  )) {
-    modeSelect.value = requestedMode;
-  }
-}
-
-switchMode(modeSelect.value);
+// Older ClipGStream servers redirect to ?mode=live on their HTTP port.
+const requested = params.get("mode");
+const legacyGPU = requested === "live" && location.port === "8765" && !params.has("ws3d");
+if (legacyGPU || requested === "cgs") switchMode("cgs");
+else if (requested === "4d" || requested === "playback") switchMode("playback");
+else switchMode(["2d", "live"].includes(requested) ? requested : "3d");

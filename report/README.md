@@ -6,6 +6,11 @@ and [APA bibliography](refs.bib). From the repository root, run
 
 ## Facial streaming demonstration
 
+ClipGStream reconstructed the participant on ReLU's GPU server. The local
+browser received Gaussian updates and rendered the scene. The bundled
+recording contains the bottle roll. Viewing the participant interactively
+requires access to the stream or a replay of the saved checkpoints.
+
 The [01:23 still](report_picture/live-83.jpg) and [01:59 still](report_picture/live-119.jpg)
 from `live3d.mov` show the participant and the browser view together. Compare
 the head orientation across frames. The timestamps identify examples of motion

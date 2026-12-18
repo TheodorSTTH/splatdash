@@ -134,25 +134,29 @@ export class LiveSplatStream {
       this.bytes += ev.data.byteLength;
       const data = ev.data;
       this.chain = this.chain.then(async () => {
+        if (this.closed) return;
         const h = parseHeader(data);
         const planes = await inflate(new Uint8Array(data, HEADER_SIZE));
+        if (this.closed) return;
         if (h.flags & FLAG_FULL) {
           this.queue = []; // a FULL replaces everything queued before it
           this.offset = null;
         }
         this.queue.push({ h, planes });
       }).catch((err) => {
-        console.error("splat stream:", err);
+        if (this.closed) return;
+        this.disconnect();
+        this.cb.onClose?.();
         this.cb.onStatus?.(`Stream error: ${err.message}`);
       });
     };
     socket.onerror = () => this.cb.onStatus?.("WebSocket error");
     socket.onclose = () => {
       if (this.socket !== socket || this.closed) return;
-      this.cb.onStatus?.("Disconnected; reconnecting in 2 s...");
+      this.cb.onStatus?.("ClipGStream disconnected");
       this.synced = false;
       this.queue = [];
-      setTimeout(() => !this.closed && this.connect(), 2000);
+      this.cb.onClose?.();
     };
   }
 

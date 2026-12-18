@@ -21,7 +21,6 @@ from pathlib import Path
 
 import numpy as np
 
-from splatdash.io import load_ply
 from splatdash.stream import FIELDS, encode_update, render_values
 
 MAGIC = b"GSQ1"
@@ -38,6 +37,9 @@ def frame_files(run_dir: Path | str) -> list[tuple[int, Path]]:
 
 def sequence_messages(run_dir: Path | str, tolerance: float = 1e-5) -> list[bytes]:
     run_dir = Path(run_dir)
+    # Reading a packed recording does not require PyTorch or the PLY loader.
+    from splatdash.io import load_ply
+
     bg_path = run_dir / "background.ply"
     background = render_values(load_ply(bg_path)) if bg_path.exists() else None
     n_bg = len(background["position"]) if background else 0

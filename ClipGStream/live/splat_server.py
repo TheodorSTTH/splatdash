@@ -333,7 +333,7 @@ async def main_async(a):
         index = os.path.join(a.viewer, 'index.html')
         async def root(r):
             if 'mode' not in r.query:          # the viewer starts in live mode when served from here
-                raise web.HTTPFound('/?mode=live')
+                raise web.HTTPFound('/?mode=cgs')
             return web.FileResponse(index)
         app.router.add_get('/', root)
         app.router.add_static('/', a.viewer)

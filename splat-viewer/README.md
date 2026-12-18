@@ -13,33 +13,43 @@ npm run dev
 
 Open http://localhost:5173/ and select a mode.
 
+- **Static 2DGS** displays the built-in 2D example.
 - **Static 3DGS** displays the room. To load your own model, put a `.ply` or `.spz` file in
   `public/`, enter its path (for example `/model.ply`) and click **Load scene**.
-- **4D playback** plays the bottle recording. Press Space to pause or resume and use
-  the arrow keys to step through frames.
 - **[Live 3DGS](#live-3dgs)** receives simulated or recorded updates from a local Python server.
-- **[Live 4DGS (ClipGStream)](#live-4dgs-clipgstream)** receives scenes reconstructed on a GPU.
+- **[Live 4DGS](#live-4dgs-clipgstream)** starts with the bottle recording. Press Space to pause
+  and the arrow keys to step. Select **Connect ClipGStream** for the GPU stream.
+  **Play recording** returns to the file without a server.
 
 ## Live 3DGS
 
-With Vite running, open another terminal in `splat-viewer/`. Run one command at a time.
+With Vite running and uv installed, open another terminal at the repository
+root or in `splat-viewer/`. Run one command at a time. The default
+[`stick_figure()`](backend/stream_server.py) generates a test model to exercise
+WebSocket updates without cameras or a GPU.
 
 ```sh
 # Animated stick figure
-uv run python backend/stream_server.py
+npm run live3d
 
 # Mock animation applied to the static room
-uv run python backend/stream_server.py --ply public/scene.ply
+npm run live3d -- --ply public/scene.ply
 
 # Recorded bottle roll
-uv run python backend/stream_server.py --sequence public/sequence.gsq
+npm run live3d -- --sequence public/sequence.gsq
 ```
 
 Select **Live 3DGS** at http://localhost:5173/. The server controls playback over
-`ws://localhost:8765`. For local pausing and seeking, use **4D playback** instead.
+`ws://localhost:8765`. If you started the server after selecting the mode, click **Reconnect**.
 Stop the server with Ctrl+C before opening a ClipGStream tunnel on port 8765.
 
 ## Live 4DGS (ClipGStream)
+
+The [person shown in the report](../report/README.md#facial-streaming-demonstration)
+was reconstructed on ReLU's GPU server. Viewing that scene requires server access and an active stream or checkpoint replay. **Connect ClipGStream** displays whatever scene
+the GPU server is sending. Reproducing the facial demo requires the original
+session or a replay of its saved model checkpoints. The bundled `sequence.gsq`
+contains the bottle roll.
 
 Start the [GPU pipeline](../ClipGStream/live/README.md#run-it) with a capture client
 or recorded input. Build the viewer on the GPU host using `npm ci` and `npm run build`
@@ -51,9 +61,10 @@ ssh -N -L 8765:127.0.0.1:8765 GPU_HOST
 ```
 
 Keep the tunnel open. Go to http://localhost:8765/ for the built viewer.
-If you already have Vite running at http://localhost:5173/, choose **Live 4DGS
-(ClipGStream)** there. Vite forwards `/ws` to the GPU server. The first scene can
-take several seconds to appear while the reference clip trains.
+If you already have Vite running at http://localhost:5173/, choose **Live 4DGS**
+and click **Connect ClipGStream**. Vite forwards `/ws` to the GPU server. The first scene can
+take several seconds to appear while the reference clip trains. If the connection
+is refused, check the SSH tunnel and server, then click **Reconnect**.
 
 | Action | Control |
 | --- | --- |

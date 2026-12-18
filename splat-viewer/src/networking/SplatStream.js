@@ -2,10 +2,11 @@ import { decodeUpdate } from "./protocol.js";
 
 /** WebSocket client that receives binary Gaussian updates (see protocol.js). */
 export class SplatStream {
-  constructor(url, onUpdate, onStatus) {
+  constructor(url, onUpdate, onStatus, onClose) {
     this.url = url;
     this.onUpdate = onUpdate;
     this.onStatus = onStatus;
+    this.onClose = onClose;
     this.socket = null;
     this.messages = 0;
     this.bytes = 0;
@@ -26,7 +27,9 @@ export class SplatStream {
 
     socket.onmessage = (event) => {
       if (!(event.data instanceof ArrayBuffer)) {
-        console.warn("Ignoring non-binary message", event.data);
+        this.disconnect();
+        this.onClose?.();
+        this.onStatus?.("For ClipGStream select Live 4DGS and click Connect ClipGStream.");
         return;
       }
       try {
@@ -46,6 +49,7 @@ export class SplatStream {
     socket.onclose = () => {
       if (this.socket === socket) {
         this.onStatus?.("Live stream disconnected");
+        this.onClose?.();
       }
     };
   }

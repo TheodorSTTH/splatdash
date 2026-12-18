@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "live3d": "uv run python backend/stream_server.py",
     "build": "vite build",
     "preview": "vite preview",
     "check-stream": "node scripts/check-stream.mjs",

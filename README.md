@@ -103,20 +103,32 @@ Free per-Gaussian motion (`--motion free`) drifts apart within ~10 frames with 4
 | Goal | Viewer mode | Input |
 | --- | --- | --- |
 | Test WebSocket updates on a laptop | [Live 3DGS](splat-viewer/README.md#live-3dgs) | Mock animation or recorded bottle sequence |
-| View a participant while the scene is being reconstructed | [Live 4DGS (ClipGStream)](splat-viewer/README.md#live-4dgs-clipgstream) | GPU server processing camera frames or replayed footage |
+| View a participant while the scene is being reconstructed | [Live 4DGS](splat-viewer/README.md#live-4dgs-clipgstream) | Choose **Connect ClipGStream** to receive updates from the GPU server |
 
 ### Try Live 3DGS locally
 
-Keep the web renderer running. From the repository root in a second terminal run
+Keep Vite running. From the repository root or `splat-viewer/`, run one command
+in a second terminal with uv installed.
 
 ```sh
-uv run python splat-viewer/backend/stream_server.py --sequence splat-viewer/public/sequence.gsq
+# Generated stick figure
+npm run live3d
+
+# Alternatively, replay the recorded bottle
+npm run live3d -- --sequence public/sequence.gsq
 ```
 
-Open http://localhost:5173/ and select **Live 3DGS**. The server sends the 71 recorded
-frames at 15 fps, then resets the scene and repeats. Omit `--sequence` and its path
-to generate an animated stick figure instead. Stop the server with Ctrl+C before
-using the same port for ClipGStream.
+Select **Live 3DGS** at http://localhost:5173/ and click **Reconnect** if needed.
+The [Python server](splat-viewer/backend/stream_server.py) generates the stick
+figure to test WebSocket updates. Stop it with Ctrl+C before switching servers.
+
+### Where is the person shown in the report?
+
+The [facial demonstration](report/README.md#facial-streaming-demonstration)
+ran on ReLU's GPU server using ClipGStream. The repository includes stills from
+that demonstration. To explore the person interactively, connect **Live 4DGS**
+to the GPU server running the capture or replaying its saved checkpoints.
+A video of the screen cannot supply the 3D scene data.
 
 ### Stream a changing scene with ClipGStream
 
@@ -156,7 +168,7 @@ npm --prefix splat-viewer test
 Run `python -m live.test_live` from `ClipGStream/` in its configured environment.
 For a connected GPU server, see the [stream checks](splat-viewer/README.md#stream-checks).
 
-For a visual check in **4D playback**, pause the recording and step backwards. The bottle should return to
+For a visual check in **Live 4DGS**, pause the recording and step backwards. The bottle should return to
 its earlier pose while the table stays fixed. The automated viewer tests exercise data
 and playback logic, so they cannot verify what appears on screen.
 

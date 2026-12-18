@@ -232,7 +232,14 @@ as it travels.
 
 == Facial streaming in the browser
 
-The recording `report/live3d.mov` shows a seated participant behind the
+For the facial demonstration, ClipGStream ran on ReLU's GPU server.
+The server reconstructed the participant and streamed Gaussian updates
+to the laptop, where the browser rendered the selected viewpoint. Viewing
+this scene interactively requires access to the server and either an active
+capture or a replay of the saved checkpoints. The local viewer includes
+the bottle recording only.
+
+The demonstration recording shows a seated participant behind the
 laptop displaying the reconstruction. Compare the participant's head
 with the head on the screen in @face-demo. At 01:23 the participant is
 leaning to one side while the rendered head is closer to upright. At
