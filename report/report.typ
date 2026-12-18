@@ -374,22 +374,20 @@ these later frames for evaluation. The bundled demonstration ends earlier.
 #counter(heading).update(0)
 = Weekly work record
 
-The team recorded 67 hours across weeks 46 to 51. Week 50 accounted for
-29 hours, the largest share of the total.
-
 #figure(
   table(
-    columns: (auto, 1fr, 1fr),
-    table.header([*ISO week*], [*Dates in 2026*], [*Team hours*]),
-    [46], [09 Nov - 15 Nov], [12],
-    [47], [16 Nov - 22 Nov], [6],
-    [48], [23 Nov - 29 Nov], [8],
-    [49], [30 Nov - 06 Dec], [5],
-    [50], [07 Dec - 13 Dec], [29],
-    [51], [14 Dec - 17 Dec], [7],
-    table.cell(colspan: 2)[*Final sum*], [67],
+    columns: (auto, 1fr, 1fr, 1fr, 1fr),
+    align: (left, right, right, right, right),
+    table.header([*Week*], [*Oscar*], [*Thelma*], [*Theodor*], [*Total*]),
+    [46], [4], [4], [4], [12],
+    [47], [0], [6], [0], [6],
+    [48], [1], [7], [0], [8],
+    [49], [4], [1], [2], [7],
+    [50], [23], [0], [6], [29],
+    [51], [7], [7], [22], [36],
+    [*Sum*], [*39*], [*25*], [*34*], [*98*],
   ),
-  caption: [Weekly project hours.],
+  caption: [Weekly project hours per member.],
 )
 
 = Repository, access and source code
